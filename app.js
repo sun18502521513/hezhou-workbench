@@ -1,0 +1,18 @@
+"use strict";
+const $=id=>document.getElementById(id), el=(tag,text,cls)=>{let x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x};
+const names={ready:"待调用模型",awaiting_approval:"待明确审批",PASS:"已验真",failed:"失败 / 停止"};
+let snapshot=null,busy=false;
+function render(d){snapshot=d;let s=d.state,phase=s?.phase; $("workspace").textContent=d.task_id||"尚未创建";$("create").disabled=busy||!!s;$("advance").disabled=busy||phase!=="ready";$("count").textContent=phase==="PASS"?"2 / 2":"0 / 2";$("model").textContent=s?.model?((s.model.elapsed_ms/1000).toFixed(2)+"s"):"—";$("verified").textContent=phase==="PASS"?"PASS":"—";
+for(let k of ["roles","tasks","approval","result"])$(k).replaceChildren();$("events").textContent=JSON.stringify(s?.events||{},null,2);
+const stages=[["收单","固定公开证据检查",s?"已登记":"待创建"],["真实模型","官方订阅 Codex，仅结构化建议",s?.model?"已收到":phase==="failed"?"未确认":s?"待执行":"等待"],["本地执行","明确哈希批准后写入文件",phase==="PASS"?"已完成":phase==="awaiting_approval"?"待审批":"等待"],["独立验收","文件字节、SHA与核心账本核验",phase==="PASS"?"PASS":"等待"]];
+for(let [title,desc,state] of stages){let card=el("div",undefined,"card");let head=el("div",undefined,"role-name");head.append(el("b",title),el("span",state,"state "+(["PASS","已完成","已收到","已登记"].includes(state)?"ok":"pending")));card.append(head,el("p",desc));$("tasks").append(card);let item=el("div",undefined,"roles");item.append(el("b",title),el("p",state,"muted"));$("roles").append(item)}
+if(s?.reason)$("tasks").append(el("p",s.reason,"warn"));
+if(phase==="awaiting_approval"){let box=el("div",undefined,"approval");box.append(el("b","明确批准 · 本地报告写入及读回"),el("p","原始完整动作哈希："),el("code",s.hash),el("pre",s.report));let ck=el("input");ck.type="checkbox";ck.id="approval-check";let lab=el("label"," 已核对公开来源、内容与哈希");lab.prepend(ck);let btn=el("button","批准这一次本地任务");btn.disabled=true;ck.onchange=()=>btn.disabled=busy||!ck.checked;btn.onclick=()=>act("approve",{role:"real",hash:s.hash});box.append(lab,btn);$("approval").append(box)}
+else $("approval").append(el("p","当前无待审批事项。","muted"));
+if(s?.model){let q=el("div",undefined,"result-summary");q.append(el("b","真实模型已回执"),el("p","耗时 "+s.model.elapsed_ms+"ms · 工具事件 "+s.model.observed_tool_events+" · 输出 "+s.model.usage.output_tokens+" tokens"));$("result").append(q)}
+if(phase==="PASS"){let q=el("div",undefined,"result-summary");q.append(el("b","✓ 独立文件验真通过"),el("strong","PASS"),el("p",s.proof.bytes+" 字节 · SHA-256"),el("code",s.proof.sha256));$("result").append(q,el("pre",s.report))}
+else $("result").append(el("p","完成执行后显示独立读回的实际报告和 SHA。","muted"));
+}
+async function refresh(){if(busy)return;try{let r=await fetch("/api/status");if(!r.ok)throw Error("本地状态读取失败");render(await r.json());$("notice").textContent="状态已从实际核心读取。";}catch(e){$("notice").textContent=e.message;}}
+async function act(endpoint,extra={}){if(busy||!snapshot)return;busy=true;let prev=snapshot;$("notice").textContent=endpoint==="advance"?"正在等待真实 Codex 回执，请勿重复操作…":"核心正在执行，请勿重复操作…";render(prev);try{let event_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");let r=await fetch("/api/"+endpoint,{method:"POST",headers:{"Content-Type":"application/json","X-Workspace-Token":prev.token},body:JSON.stringify({revision:prev.revision,event_id,...extra})});let d=await r.json();if(!r.ok)throw Error(d.error);snapshot=d;$("notice").textContent="操作完成，实际状态："+(names[d.state?.phase]||"未创建");}catch(e){$("notice").textContent=e.message;try{let r=await fetch("/api/status");if(r.ok)snapshot=await r.json()}catch(_){}}finally{busy=false;render(snapshot)}}
+$("create").onclick=()=>act("create");$("advance").onclick=()=>act("advance");$("refresh").onclick=refresh;refresh();

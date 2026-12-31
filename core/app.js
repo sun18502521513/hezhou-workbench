@@ -1,0 +1,18 @@
+"use strict";
+const $=id=>document.getElementById(id);
+const names={"daily-total":"每日费用汇总","category-view":"分类明细","refund-check":"退款核查"};
+const states={queued:["待执行","neutral"],awaiting_approval:["等待审批","warn"],running:["待恢复 / 运行记录","warn"],verification:["待核验","warn"],succeeded:["已验真","good"],blocked:["已阻断","bad"],failed:["失败","bad"],cancelled:["已取消","neutral"],verification_failed:["验真失效","bad"],waiting:["等待时间","warn"]};
+const prefix='python3 -B -S daily_queue.py --workspace "$W" ';
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+function command(label,cmd){const row=el("div",undefined,"command"),brow=el("div",undefined,"button-row");brow.append(el("label",label));const b=el("button","复制命令","copy");b.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(cmd);b.textContent="已复制"}catch{b.textContent="请手动选中命令"}});brow.append(b);row.append(brow,el("code",cmd));return row}
+function render(data){const s=data.status,jobs=s.jobs;if(s.synthetic!==true||!Array.isArray(jobs))throw Error("无有效合成状态");$("scheduler").textContent=s.paused?"已暂停":"可调度";$("verified").textContent=jobs.filter(j=>j.state==="succeeded"&&j.verified).length+" / "+jobs.length;$("budget").textContent=jobs.reduce((a,j)=>a+j.used,0)+" / "+jobs.reduce((a,j)=>a+j.max_actions,0);$("issues").textContent=jobs.filter(j=>["awaiting_approval","blocked","failed","verification_failed"].includes(j.state)).length;
+ const list=$("tasks");list.replaceChildren();let firstApproval=true;for(const j of jobs){const [label,tone]=states[j.state]||["未知状态","bad"];const card=el("article",undefined,"task");card.dataset.tone=tone;const head=el("div",undefined,"task-title"),text=el("div");text.append(el("h3",names[j.goal]||j.goal),el("div",j.goal+" · "+j.used+"/"+j.max_actions+" 动作 · 写入/检验 "+j.attempts.join("/"),"subline"));head.append(text,el("span",label,"badge "+tone));card.append(head);const pending=j.state==="awaiting_approval";const d=el(pending?"details":"div",undefined,"details");if(pending){d.open=firstApproval;firstApproval=false;d.append(el("summary","审批详情 · 展开核对方案与完整SHA"))}
+ if(j.reason)d.append(el("div",j.reason,"reason"));
+ if(j.state==="awaiting_approval"&&Object.hasOwn(names,j.goal)&&/^[0-9a-f]{64}$/.test(j.approval_hash)){d.append(el("div","批准前预览","caption"),el("pre",j.preview),el("div","审批 SHA256（对应上述内容）","caption"),el("pre",j.approval_hash));d.append(command("人工批准此任务",prefix+"approve "+j.goal+" "+j.approval_hash+" --event-id ui-"+j.goal+"-"+j.approval_hash.slice(0,8)))}
+ else if(j.verified){d.append(el("div","✓ 已实时读回核验 · "+j.verified.bytes+" 字节","proof"),el("div",j.artifact_path,"caption"),el("pre",j.verified.sha256))}
+ else d.append(el("div",j.artifact_path,"caption"));
+ card.append(d);list.append(card)}
+ const control=$("control-list");control.replaceChildren(command(s.paused?"恢复调度":"暂停调度",prefix+(s.paused?"resume":"pause")),command("运行一轮任务",prefix+"work"),command("查看完整账本记录",prefix+"history"));$("timestamp").textContent="读取于 "+new Date(data.read_at).toLocaleString("zh-CN",{hour12:false});$("error").hidden=true;$("dashboard").hidden=false;
+}
+async function refresh(){const b=$("refresh");b.disabled=true;b.textContent="读取中…";try{const r=await fetch("/api/status",{cache:"no-store"});if(!r.ok)throw Error("队列暂不可核验");render(await r.json())}catch(e){$("dashboard").hidden=true;$("tasks").replaceChildren();$("control-list").replaceChildren();$("timestamp").textContent="核验失败 · 已隐藏旧状态";$("error").textContent="暂时无法读取并核验队列。请确认本机服务与合成工作区仍可用，再点击刷新。页面不会展示旧结果。";$("error").hidden=false}finally{b.disabled=false;b.textContent="↻ 刷新数据"}}
+$("refresh").addEventListener("click",refresh);refresh();

@@ -1,0 +1,12 @@
+runs/
+qa-*/
+qa-resume-*/
+__pycache__/
+*.pyc
+.agent-core/
+*.sqlite*
+.env*
+*.key
+*.pem
+secrets*
+.DS_Store
