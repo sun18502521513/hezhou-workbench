@@ -1,0 +1,20 @@
+{
+  "managed_GUI_initial_empty": true,
+  "new_needs_explicit_confirmation": true,
+  "old_real_preview_created": true,
+  "unfinished_consent_checkbox_selected": true,
+  "new_actual_UI_session_empty": true,
+  "new_no_old_draft_or_consent": true,
+  "new_token_rotated": true,
+  "second_independent_preview": true,
+  "old_preview_reopened_exact": true,
+  "old_unsent_consent_not_restored": true,
+  "old_local_content_bytes_mtime_preserved": true,
+  "second_reopened_exact": true,
+  "restart_restores_current_and_all_sessions": true,
+  "restart_rotates_token": true,
+  "old_original_preserved_after_restart": true,
+  "no_overflow_360": true,
+  "no_overflow_390": true,
+  "no_model_or_approval_dispatch_any_session": true
+}

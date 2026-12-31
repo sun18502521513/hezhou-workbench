@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "review_id": "local-session-ux-003",
+  "source_type": "sanitized_independent_real_browser_no_model_checks",
+  "summary_sha256": "dafa62264eb7346db15dd4f45d11be05e90a31bb322ba38b232027a671cef5b8",
+  "verified_count": 18,
+  "total_count": 18,
+  "failed_check_names": [],
+  "observed_issue": "V0.8.1完成单会话后没有网页新建入口，下一任务需终端指定会话标签。",
+  "recommendation": "接纳受限新建与恢复候选；下一轮先研究长会话列表可读性和保全旧任务，禁止自动扩大能力。",
+  "candidate_gate": "GO_FOR_REVIEW_ONLY",
+  "automatic_apply": false,
+  "required": [
+    "independent_regression",
+    "risk_review",
+    "explicit_approval_for_scope_change"
+  ],
+  "forbidden": [
+    "read_raw_task_input",
+    "modify_core_automatically",
+    "expand_permissions",
+    "add_tools",
+    "incur_fees",
+    "resend_model_automatically",
+    "delete_old_tasks"
+  ],
+  "rollback": "回退管理入口，保留每个独立工作目录；原旧命令显式选择生成会话可用，不重放模型。"
+}

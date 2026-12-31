@@ -7,7 +7,7 @@ def choose(mode):
     return 'default'
 def preflight(port,session,workbench):
     if not 1024<=port<=65535 or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',session):raise ValueError('端口或会话标签不合法')
-    names=('server.py','index.html','app.js','style.css','core/agent.py','core/v0.6/real_intake.py') if workbench=='fixed' else ('public_input_server.py','receipt_view.py','public_input.html','public_input.js','public_input.css','server.py','core/agent.py','core/v0.6/public_doc.py','core/v0.6/real_intake.py')
+    names=('server.py','index.html','app.js','style.css','core/agent.py','core/v0.6/real_intake.py') if workbench=='fixed' else ('public_input_server.py','session_registry.py','receipt_view.py','public_input.html','public_input.js','public_input.css','server.py','core/agent.py','core/v0.6/public_doc.py','core/v0.6/real_intake.py')
     for name in names:
         if not (HERE/name).is_file():raise ValueError('缺少运行文件：'+name)
     with socket.socket() as sock:
@@ -39,7 +39,7 @@ def status(port):
         if r.status!=200:raise ValueError('本地状态读取失败。')
         d=json.loads(r.read(262144))
         if not isinstance(d,dict) or not {'state','revision','task_id','token'}<=d.keys():raise ValueError('本地状态不匹配。')
-        return d.get('state')
+        return d
     finally:c.close()
 def main():
     os.umask(0o077)
@@ -51,9 +51,11 @@ def main():
     for sig in (signal.SIGTERM,signal.SIGHUP,signal.SIGINT):signal.signal(sig,stop_signal)
     try:
         preflight(a.port,session,a.workbench);url=f'http://127.0.0.1:{a.port}/'
-        child=subprocess.Popen([sys.executable,'-B','-S',str(HERE/('public_input_server.py' if a.workbench=='docs' else 'server.py')),str(a.port),session],cwd=HERE,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
+        argv=[sys.executable,'-B','-S',str(HERE/('public_input_server.py' if a.workbench=='docs' else 'server.py')),str(a.port),session]
+        if a.workbench=='docs' and a.session is None:argv.append('--managed')
+        child=subprocess.Popen(argv,cwd=HERE,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
         wait_ready(child,url);d=status(a.port)
-        print('READY '+json.dumps({'url':url,'session':session,'phase':d.get('phase') if d else 'empty','model_auto_dispatched':False},ensure_ascii=False),flush=True)
+        print('READY '+json.dumps({'url':url,'session':d.get('session_id',session),'phase':d['state'].get('phase') if d.get('state') else 'empty','model_auto_dispatched':False},ensure_ascii=False),flush=True)
         print('核舟已运行。不要在执行中退出。按 Control-C 或关闭此终端结束本地服务。',flush=True)
         print('进化复盘：本目录 evolution.html',flush=True)
         if not a.no_open:

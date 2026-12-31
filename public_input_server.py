@@ -7,6 +7,7 @@ import public_doc as doc
 import real_intake as ri
 from server import Handler as OldHandler,digest,store,read
 import receipt_view as rv
+import session_registry as sr
 ASSETS={'/':('public_input.html','text/html'),'/app.js':('public_input.js','text/javascript'),'/style.css':('public_input.css','text/css')}
 class Server(http.server.ThreadingHTTPServer):
  daemon_threads=True;allow_reuse_address=True
@@ -14,8 +15,8 @@ class Server(http.server.ThreadingHTTPServer):
   self.token=secrets.token_hex(32);self.guard=threading.Lock();self.session=session;self.workspace=session/'nucleus-real-run-public-input'
   session.mkdir(mode=0o700,parents=True,exist_ok=True)
   if session.is_symlink() or session.resolve()!=session:raise ValueError('invalid session')
-  self.lock=(session/'server.lock').open('a');fcntl.flock(self.lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-  (session/'events').mkdir(mode=0o700,exist_ok=True)
+  self.lock=sr.lock_file(session/'server.lock')
+  (session/'events').mkdir(mode=0o700,exist_ok=True);sr.private_dir(session/'events')
   super().__init__(('127.0.0.1',port),Handler)
  def state(self):
   w=self.workspace
@@ -53,6 +54,28 @@ class Server(http.server.ThreadingHTTPServer):
    return {'phase':'failed','reason':'输入、批准或产物契约不能验证。不会继续执行。'}
  def status(self):
   s=self.state();return {'state':s,'revision':digest(s) if s else 'empty','task_id':self.workspace.name if s else None,'token':self.token}
+class ManagedServer(Server):
+ def __init__(self,port,root):
+  self.registry=sr.Registry(root)
+  try:super().__init__(port,root/self.registry.data['current'])
+  except BaseException:self.registry.close();raise
+ def status(self):
+  label=self.session.name
+  try:
+   if self.registry.read()!=self.registry.data:raise ValueError('registry changed')
+   s=self.state();ok=True
+  except (ValueError,KeyError,TypeError,OSError,UnicodeError):
+   s={'phase':'failed','reason':'会话目录无法验真，停止新建、切换和模型调用。'};ok=False
+  return {'state':s,'revision':digest({'session':label,'state':s}),'task_id':self.workspace.name if s else None,'token':self.token,'managed':True,'registry_ok':ok,'session_id':label,'sessions':self.registry.data['sessions']}
+ def switch(self,event,action,target=None):
+  label,lock=self.registry.stage(event,action,target)
+  old=self.lock;self.lock=lock;self.session=self.registry.root/label;self.workspace=self.session/'nucleus-real-run-public-input';self.token=secrets.token_hex(32)
+  old.close()
+ def server_close(self):
+  try:super().server_close()
+  finally:
+   if hasattr(self,'lock') and not self.lock.closed:self.lock.close()
+   self.registry.close()
 class Handler(OldHandler):
  def do_GET(self):
   if not self.host_ok():return self.write(400,{'error':'仅回环Host'})
@@ -68,9 +91,17 @@ class Handler(OldHandler):
    if not 0<size<=3000 or self.headers.get('Content-Type')!='application/json':raise ValueError('bad body')
    d=ri.n.strict_json(self.rfile.read(size).decode());action=self.path
    fields={'/api/create':{'source_url','text'},'/api/advance':{'input_hash','consent'},'/api/approve':{'role','hash'}}
+   managed=isinstance(s,ManagedServer)
+   if managed:fields.update({'/api/new-session':set(),'/api/open-session':{'target'}})
    if action not in fields:return self.write(404,{'error':'未知动作'})
    if type(d) is not dict or set(d)!={'revision','event_id'}|fields[action] or any(type(v) is not str for v in d.values()) or not re.fullmatch(r'[a-f0-9]{32}',d['event_id']):raise ValueError('bad fields')
    with s.guard:
+    if self.headers.get('X-Workspace-Token')!=s.token:return self.write(403,{'error':'会话已切换，请刷新'})
+    if managed and self.headers.get('X-Session-ID')!=s.session.name:return self.write(409,{'error':'会话编号不匹配，请刷新'})
+    if action in ('/api/new-session','/api/open-session'):
+     if d['revision']!=s.status()['revision']:return self.write(409,{'error':'会话状态已改变'})
+     s.switch(d['event_id'],'new' if action=='/api/new-session' else 'open',d.get('target'))
+     return self.write(200,s.status())
     event=s.session/'events'/(d['event_id']+'.json');req={'action':action,'payload':d}
     if event.exists():
      if read(event)!=req:raise ValueError('event conflict')
@@ -93,7 +124,8 @@ class Handler(OldHandler):
   except (TypeError,ValueError,KeyError,OSError,ri.n.Rejected,subprocess.TimeoutExpired):
    return self.write(400,{'error':'请求被拒绝。仅限白名单公开短文本，未知或可疑数据不发送；无法确认的操作不会重试。'})
 if __name__=='__main__':
- os.umask(0o077);p=argparse.ArgumentParser();p.add_argument('port',type=int,nargs='?',default=8768);p.add_argument('session',nargs='?',default='public-doc');a=p.parse_args()
+ os.umask(0o077);p=argparse.ArgumentParser();p.add_argument('port',type=int,nargs='?',default=8768);p.add_argument('session',nargs='?',default='public-doc');p.add_argument('--managed',action='store_true');a=p.parse_args()
  if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',a.session):p.error('invalid label')
- with Server(a.port,HERE/'runs'/a.session) as s:
+ if a.managed and a.session!='public-doc':p.error('managed mode uses registry selection')
+ with (ManagedServer(a.port,HERE/'runs') if a.managed else Server(a.port,HERE/'runs'/a.session)) as s:
   print(f'http://127.0.0.1:{s.server_port}/',flush=True);s.serve_forever()
