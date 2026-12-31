@@ -6,6 +6,7 @@ sys.path.insert(0,str(HERE/'core/v0.6'))
 import public_doc as doc
 import real_intake as ri
 from server import Handler as OldHandler,digest,store,read
+import receipt_view as rv
 ASSETS={'/':('public_input.html','text/html'),'/app.js':('public_input.js','text/javascript'),'/style.css':('public_input.css','text/css')}
 class Server(http.server.ThreadingHTTPServer):
  daemon_threads=True;allow_reuse_address=True
@@ -20,25 +21,32 @@ class Server(http.server.ThreadingHTTPServer):
   w=self.workspace
   if not w.exists():return None
   try:
-   d=doc.validate_record(doc.load(w/'input.json'));s=dict(d,phase='preview')
-   if not (self.session/'started.json').exists():return s
-   sent=read(self.session/'started.json')
-   if sent['input_hash']!=d['input_hash'] or sent['consent']!=doc.CONSENT:raise ValueError('send receipt mismatch')
+   d=doc.validate_record(doc.load(w/'input.json'));rv.preview_check(self.session,d)
+   s=dict(d,phase='preview',consent_receipt={'verified':False,'status':'not_consented'},model_receipt={'status':'not_dispatched','confirmed_calls':0},approval_receipt={'status':'not_available'})
+   if not (self.session/'started.json').exists():
+    if rv.event_records(self.session,'/api/advance'):raise ValueError('unconfirmed send intent')
+    return s
+   s['consent_receipt']=dict(rv.consent(self.session,d,doc.CONSENT),status='accepted')
+   s['model_receipt']={'status':'dispatch_unconfirmed','confirmed_calls':None}
+
    if not (w/'pending.json').exists():return dict(s,phase='failed',reason='模型派发未取得完整回执；停止自动重试。')
    m=doc.load(w/'model-result.json');report=doc.report(d,m);p=doc.load(w/'pending.json')
    if m['model_mode']!='native_subscription_cli' or m['observed_tool_events']!=0 or p['expected']!=report:raise ValueError('contract mismatch')
    live=ri.core(w,'status',doc.PROJECT,doc.GOAL);key=p['tasks'][0]['action_hash']
-   s.update(model=m,report=report,hash=key,core_status=live['status'])
+   s.update(model=m,report=report,hash=key,core_status=live['status'],model_receipt={'status':'response_confirmed','confirmed_calls':1,'elapsed_ms':m['elapsed_ms'],'input_hash':d['input_hash']})
    if live['expected']!=report or live['path']!='evidence.txt' or key!=live['tasks'][0]['action_hash']:raise ValueError('core mismatch')
    if live['status']=='awaiting_approval' and live['used']==0:
-    if (self.session/'approved.json').exists():return dict(s,phase='failed',reason='审批已提交但未获确认。')
+    if (self.session/'approved.json').exists():
+     s['approval_receipt']=dict(rv.approval(self.session,d,key),status='submitted_unconfirmed')
+     return dict(s,phase='failed',reason='审批已提交但未获确认。')
+    if rv.event_records(self.session,'/api/approve'):raise ValueError('unconfirmed approval intent')
+    s['approval_receipt']={'status':'waiting','hash':key}
     return dict(s,phase='awaiting_approval')
    if live['status']=='succeeded' and live['used']==2:
     proof=ri.core(w,'verify',doc.PROJECT,doc.GOAL)
     data=(w/'.agent-core'/('p-'+doc.PROJECT)/'evidence.txt').read_bytes()
     if data!=report.encode() or proof['sha256']!=hashlib.sha256(data).hexdigest() or proof['bytes']!=len(data):raise ValueError('readback mismatch')
-    receipt=read(self.session/'approved.json')
-    if receipt['hash']!=key or receipt['input_hash']!=d['input_hash']:raise ValueError('approval mismatch')
+    s['approval_receipt']=dict(rv.approval(self.session,d,key),status='verified')
     return dict(s,phase='PASS',proof=proof,events=ri.core(w,'events',doc.PROJECT,doc.GOAL))
    return dict(s,phase='failed',reason='本地执行状态未达到验收条件。')
   except (ValueError,KeyError,TypeError,OSError,ri.n.Rejected,subprocess.TimeoutExpired):
@@ -75,11 +83,11 @@ class Handler(OldHandler):
      store(event,req);s.workspace.mkdir(mode=0o700,exist_ok=False);store(s.workspace/'input.json',value)
     elif action=='/api/advance':
      if not state or state['phase']!='preview' or d['input_hash']!=state['input_hash'] or d['consent']!=doc.CONSENT or (s.session/'started.json').exists():raise ValueError('not ready or consent mismatch')
-     store(event,req);store(s.session/'started.json',{'event':d['event_id'],'input_hash':d['input_hash'],'consent':d['consent']})
+     store(event,req);store(s.session/'started.json',{'event':d['event_id'],'input_hash':d['input_hash'],'consent':d['consent'],'accepted_utc':rv.now_utc()})
      doc.prepare(s.workspace,d['input_hash'],d['consent'])
     else:
      if not state or state['phase']!='awaiting_approval' or d['role']!='real' or d['hash']!=state['hash'] or (s.session/'approved.json').exists():raise ValueError('approval invalid')
-     store(event,req);store(s.session/'approved.json',{'event':d['event_id'],'hash':d['hash'],'input_hash':state['input_hash']})
+     store(event,req);store(s.session/'approved.json',{'event':d['event_id'],'hash':d['hash'],'input_hash':state['input_hash'],'accepted_utc':rv.now_utc()})
      doc.execute(s.workspace,d['hash'])
     return self.write(200,s.status())
   except (TypeError,ValueError,KeyError,OSError,ri.n.Rejected,subprocess.TimeoutExpired):

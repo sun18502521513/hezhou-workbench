@@ -1,0 +1,17 @@
+{
+  "legacy_real_PASS": true,
+  "explicit_legacy_consent_and_not_fabricated_time": true,
+  "legacy_input_sha_visible": true,
+  "real_confirmed_single_model_and_approval": true,
+  "consent_checked_disabled_no_resend": true,
+  "refresh_preserves_receipt": true,
+  "restart_actual_state_exact": true,
+  "no_overflow_360": true,
+  "no_overflow_390": true,
+  "preview_unsent": true,
+  "preview_checkbox_not_automatically_selected": true,
+  "explicit_checkbox_enables_send_only": true,
+  "unsent_checkbox_cleared_on_refresh": true,
+  "no_native_intent_or_response": true,
+  "original_evidence_bytes_and_mtime_preserved": true
+}

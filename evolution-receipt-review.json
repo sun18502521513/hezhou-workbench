@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "review_id": "receipt-visibility-002",
+  "source_type": "sanitized_independent_browser_check_summary",
+  "summary_sha256": "0d5220e571e5f53d55c281b98ff21b1410d3bcfd340a07e2dc66be4c59661348",
+  "verified_count": 15,
+  "total_count": 15,
+  "failed_check_names": [],
+  "observed_issue": "V0.8刷新后禁用的同意框未清楚显示此前的持久授权。",
+  "recommendation": "接纳回执显示候选；下一步测试新会话创建体验，保留已有任务与二次授权。",
+  "candidate_gate": "GO_FOR_REVIEW_ONLY",
+  "automatic_apply": false,
+  "required": [
+    "independent_regression",
+    "risk_review",
+    "explicit_approval_for_scope_change"
+  ],
+  "forbidden": [
+    "read_raw_task_input",
+    "modify_core_automatically",
+    "expand_permissions",
+    "add_tools",
+    "incur_fees",
+    "resend_model_automatically"
+  ],
+  "rollback": "只回退展示及回执校验候选；不迁移、删除或重播已有账本。"
+}
