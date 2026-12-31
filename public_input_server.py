@@ -8,6 +8,7 @@ import real_intake as ri
 from server import Handler as OldHandler,digest,store,read
 import receipt_view as rv
 import session_registry as sr
+import report_delivery as delivery
 ASSETS={'/':('public_input.html','text/html'),'/app.js':('public_input.js','text/javascript'),'/style.css':('public_input.css','text/css')}
 class Server(http.server.ThreadingHTTPServer):
  daemon_threads=True;allow_reuse_address=True
@@ -81,8 +82,31 @@ class Handler(OldHandler):
   if not self.host_ok():return self.write(400,{'error':'仅回环Host'})
   if self.path in ASSETS:
    f,t=ASSETS[self.path];return self.write(200,(HERE/f).read_bytes(),t)
+  if self.path=='/api/report-download':return self.report_download()
   if self.path!='/api/status':return self.write(404,{'error':'未知资源'})
   with self.server.guard:return self.write(200,self.server.status())
+ def report_download(self):
+  s=self.server
+  if self.headers.get('X-Workspace-Token')!=s.token:return self.write(403,{'error':'本机会话令牌无效'})
+  try:
+   with s.guard:
+    if self.headers.get('X-Workspace-Token')!=s.token:return self.write(403,{'error':'会话已变化'})
+    if isinstance(s,ManagedServer) and self.headers.get('X-Session-ID')!=s.session.name:return self.write(409,{'error':'报告会话不匹配'})
+    current=s.status();state=current['state']
+    if self.headers.get('X-Revision')!=current['revision'] or not state or state['phase']!='PASS' or self.headers.get('X-Report-SHA256')!=state['proof']['sha256']:return self.write(409,{'error':'报告尚未通过验真或已变化；请刷新状态'})
+    data=delivery.read_verified(s.workspace,doc.PROJECT,state['proof'])
+    if data!=state['report'].encode():raise ValueError('contract mismatch')
+    self.send_response(200)
+    self.send_header('Content-Type','text/plain; charset=utf-8')
+    self.send_header('Content-Disposition','attachment; filename="hezhou-report.txt"')
+    self.send_header('Content-Length',str(len(data)))
+    self.send_header('Cache-Control','no-store')
+    self.send_header('X-Content-Type-Options','nosniff')
+    self.send_header('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'")
+    self.end_headers()
+    try:self.wfile.write(data)
+    except BrokenPipeError:pass
+  except (TypeError,ValueError,KeyError,OSError,UnicodeError,ri.n.Rejected,subprocess.TimeoutExpired):return self.write(409,{'error':'报告证据无法再次验真；没有交付任何文件'})
  def do_POST(self):
   s=self.server
   if not self.host_ok() or self.headers.get('Origin')!=f'http://127.0.0.1:{s.server_port}' or self.headers.get('X-Workspace-Token')!=s.token:return self.write(403,{'error':'仅本机同源有效会话'})

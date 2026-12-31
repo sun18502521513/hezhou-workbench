@@ -7,7 +7,7 @@ def choose(mode):
     return 'default'
 def preflight(port,session,workbench):
     if not 1024<=port<=65535 or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',session):raise ValueError('端口或会话标签不合法')
-    names=('server.py','index.html','app.js','style.css','core/agent.py','core/v0.6/real_intake.py') if workbench=='fixed' else ('public_input_server.py','session_registry.py','receipt_view.py','public_input.html','public_input.js','public_input.css','server.py','core/agent.py','core/v0.6/public_doc.py','core/v0.6/real_intake.py')
+    names=('server.py','index.html','app.js','style.css','core/agent.py','core/v0.6/real_intake.py') if workbench=='fixed' else ('public_input_server.py','report_delivery.py','session_registry.py','receipt_view.py','public_input.html','public_input.js','public_input.css','server.py','core/agent.py','core/v0.6/public_doc.py','core/v0.6/real_intake.py')
     for name in names:
         if not (HERE/name).is_file():raise ValueError('缺少运行文件：'+name)
     with socket.socket() as sock:

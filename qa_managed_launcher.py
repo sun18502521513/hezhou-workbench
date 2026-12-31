@@ -29,7 +29,7 @@ checks={}
 with tempfile.TemporaryDirectory(prefix='hezhou-managed-launch-') as td:
  root=pathlib.Path(td)/'清洁目录 Hezhou'
  root.mkdir()
- for name in ('核舟公开文档.command','launcher.py','public_input_server.py','session_registry.py','receipt_view.py','public_input.html','public_input.js','public_input.css','server.py'):
+ for name in ('核舟公开文档.command','launcher.py','public_input_server.py','report_delivery.py','session_registry.py','receipt_view.py','public_input.html','public_input.js','public_input.css','server.py'):
   shutil.copy2(P/name,root/name)
  shutil.copytree(P/'core',root/'core',ignore=shutil.ignore_patterns('__pycache__','.agent-core'))
  port=free()
