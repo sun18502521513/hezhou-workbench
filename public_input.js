@@ -26,6 +26,16 @@ function updateTextBudget(){
  return a;
 }
 
+// A draft stays in this page only. Do not save it or authorize a different
+// session automatically; changing text, selection or state clears consent.
+function updateSwitchGuard(reset=false){
+ let canSwitch=confirmed&&!busy&&snapshot?.managed===true&&snapshot.registry_ok===true&&$("session-list").value!==snapshot.session_id;
+ let needsDiscard=canSwitch&&snapshot.state===null&&($("source").value!==""||$("text").value!=="");
+ if(reset||!needsDiscard)$("draft-switch-check").checked=false;
+ $("draft-switch-confirm").hidden=!needsDiscard;
+ $("draft-switch-check").disabled=!needsDiscard;
+ $("open-session").disabled=!canSwitch||(needsDiscard&&!$("draft-switch-check").checked);
+}
 function validateSnapshot(d){
  if(!d||typeof d!=="object"||Array.isArray(d)||!("state" in d)||typeof d.token!=="string"||!/^[a-f0-9]{64}$/.test(d.token)||(d.revision!=="empty"&&!(typeof d.revision==="string"&&/^[a-f0-9]{64}$/.test(d.revision))))throw Error("状态响应格式无效");
  if(typeof d.provider_file_available!=="boolean")throw Error("本机CLI状态响应格式无效");
@@ -38,7 +48,7 @@ function validateSnapshot(d){
 function unconfirmed(message){
  confirmed=false;
  for(let id of ["source","text","create","send-check","advance","download-report","session-list","open-session","new-session-check","new-session"])$(id).disabled=true;
- $("send-check").checked=false;$("new-session-check").checked=false;$("workspace").textContent="状态未知";$("model").textContent="—";$("count").textContent="—";$("verified").textContent="未知";
+ $("send-check").checked=false;$("new-session-check").checked=false;updateSwitchGuard(true);$("workspace").textContent="状态未知";$("model").textContent="—";$("count").textContent="—";$("verified").textContent="未知";
  for(let id of ["tasks","approval","result","receipt"])$(id).replaceChildren(el("p","当前服务状态未核实，之前的结果不代表本次验真。","warn"));
  $("events").textContent="当前状态未知";$("download-status").textContent="未能确认当前验真状态，不可下载。";
  $("provider-status").textContent="本机CLI状态未知；不可发送模型。";$("notice").textContent=message;$("status-freshness").textContent="当前状态未知；旧回执不代表本次核实。";$("refresh").disabled=busy;
@@ -71,7 +81,7 @@ if(phase==="awaiting_approval"){let b=el("div",undefined,"approval");b.append(el
 else $("approval").append(el("p","暂无待审批操作。","muted"));
 if(s?.model){let q=el("div",undefined,"result-summary");q.append(el("b","真实模型回执"),el("p",s.model.elapsed_ms+"ms · 工具事件 "+s.model.observed_tool_events));$("result").append(q)}
 if(phase==="PASS"){let q=el("div",undefined,"result-summary");q.append(el("strong","PASS"),el("p",s.proof.bytes+" bytes"),el("code",s.proof.sha256));$("result").append(q,el("pre",s.report))}
-else $("result").append(el("p","报告将在验真后显示。","muted"));updateTextBudget();}
+else $("result").append(el("p","报告将在验真后显示。","muted"));updateTextBudget();updateSwitchGuard(true);}
 async function downloadReport(){
  if(busy||!confirmed||snapshot?.state?.phase!=="PASS"||!snapshot.state.proof)return;
  busy=true;let prev=snapshot,id=++requestSerial,label=prev.session_id||"local";unconfirmed("正在重新验真报告…");$("download-status").textContent="正在重新验真并下载报告…";
@@ -99,4 +109,4 @@ async function act(endpoint,extra={}){
  catch(e){if(id===requestSerial){busy=false;unconfirmed(controller.signal.aborted?"操作回执等待超时；服务可能仍在执行或已经提交。请点击刷新状态核实；不会自动重试操作。":"未能确认当前状态："+e.message+" 请点击刷新状态；不会自动重试操作。");}}
  finally{clearTimeout(timer)}
 }
-$("text").addEventListener("input",updateTextBudget);$("create").onclick=()=>{if(!confirmed||busy||snapshot?.state!==null)return;let a=updateTextBudget();if(a.reason){$("notice").textContent="未向服务发送："+a.reason;return;}act("create",{source_url:$("source").value,text:$("text").value});};$("send-check").onchange=()=>{$("advance").disabled=busy||!confirmed||snapshot?.provider_file_available!==true||snapshot?.state?.phase!=="preview"||!$("send-check").checked};$("advance").onclick=()=>{if(confirmed&&snapshot?.provider_file_available===true&&$("send-check").checked)act("advance",{input_hash:snapshot.state.input_hash,consent:"public-text-only-one-subscription-call"})};$("refresh").onclick=refresh;$("download-report").onclick=downloadReport;$("session-list").onchange=()=>{$("open-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||snapshot?.session_id===$("session-list").value};$("open-session").onclick=()=>{if(snapshot?.managed&&!$("open-session").disabled)act("open-session",{target:$("session-list").value})};$("new-session-check").onchange=()=>{$("new-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||!$("new-session-check").checked};$("new-session").onclick=()=>{if(snapshot?.managed&&$("new-session-check").checked)act("new-session")};refresh();
+function draftChanged(){$("new-session-check").checked=false;$("new-session").disabled=true;updateSwitchGuard(true);}$("source").addEventListener("input",draftChanged);$("text").addEventListener("input",()=>{updateTextBudget();draftChanged()});$("create").onclick=()=>{if(!confirmed||busy||snapshot?.state!==null)return;let a=updateTextBudget();if(a.reason){$("notice").textContent="未向服务发送："+a.reason;return;}act("create",{source_url:$("source").value,text:$("text").value});};$("send-check").onchange=()=>{$("advance").disabled=busy||!confirmed||snapshot?.provider_file_available!==true||snapshot?.state?.phase!=="preview"||!$("send-check").checked};$("advance").onclick=()=>{if(confirmed&&snapshot?.provider_file_available===true&&$("send-check").checked)act("advance",{input_hash:snapshot.state.input_hash,consent:"public-text-only-one-subscription-call"})};$("refresh").onclick=refresh;$("download-report").onclick=downloadReport;$("session-list").onchange=()=>updateSwitchGuard(true);$("draft-switch-check").onchange=()=>updateSwitchGuard();$("open-session").onclick=()=>{if(snapshot?.managed&&!$("open-session").disabled)act("open-session",{target:$("session-list").value})};$("new-session-check").onchange=()=>{$("new-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||!$("new-session-check").checked};$("new-session").onclick=()=>{if(snapshot?.managed&&$("new-session-check").checked)act("new-session")};refresh();

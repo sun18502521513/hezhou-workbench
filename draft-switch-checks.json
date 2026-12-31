@@ -1,0 +1,46 @@
+{
+  "version": "0.9.6",
+  "baseline": {
+    "real_prior_preview_and_unsaved_current_draft": true,
+    "old_switch_enabled_without_draft_discard_confirmation": true,
+    "old_actual_switch_clears_unsaved_text": true,
+    "old_draft_cannot_be_restored": true,
+    "prior_preview_bytes_unchanged": true,
+    "no_native_or_approval": true
+  },
+  "candidate": {
+    "real_prior_preview_and_unsaved_current_draft": true,
+    "candidate_unsaved_draft_blocks_switch": true,
+    "blocked_click_sends_no_http_and_keeps_text": true,
+    "explicit_discard_enables_switch": true,
+    "edit_invalidates_discard_permission": true,
+    "selection_change_invalidates_discard_permission": true,
+    "explicit_refresh_invalidates_discard_permission_and_keeps_draft": true,
+    "explicit_discard_switch_once_original_preview_preserved": true,
+    "discard_permission_not_carried_to_other_session": true,
+    "saved_preview_opens_without_unnecessary_prompt": true,
+    "explicit_discard_does_not_persist_draft": true,
+    "new_session_label_explicitly_discards_unsent_draft": true,
+    "editing_clears_new_session_discard_permission": true,
+    "source_only_draft_is_protected": true,
+    "empty_draft_restores_normal_switch": true,
+    "empty_switch_works": true,
+    "no_overflow_360": true,
+    "no_overflow_390": true,
+    "prior_preview_bytes_unchanged": true,
+    "no_native_or_approval": true
+  },
+  "regressions_passed": {
+    "action_timeout": 14,
+    "public_text": 47,
+    "cli_preflight": 18,
+    "stale_ui": 26,
+    "session_browser": 18,
+    "sessions_http": 17,
+    "receipts": 12,
+    "report_delivery": 14,
+    "managed_launcher": 6
+  },
+  "new_native_model_calls": 0,
+  "new_approvals": 0
+}

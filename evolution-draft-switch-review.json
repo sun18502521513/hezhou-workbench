@@ -1,0 +1,8 @@
+{
+  "version": "0.9.6",
+  "problem": "A user who has typed an unsaved public excerpt into an empty session can accidentally open a different saved session, silently losing the unsaved text.",
+  "baseline": "6/6 true real Chrome and local HTTP checks; switching then returning leaves empty fields, old preview intact.",
+  "change": "Display a one-use explicit discard checkbox only for an unsaved draft in an empty session switching to a different saved session. Editing, selection changes and refreshed state invalidate that checkbox; clarify existing new-session confirmation. No draft persistence and no server/core/authorization policy change.",
+  "verification": "20/20 real isolated Chrome/localhost checks including no POST on blocked click, exact original text, explicit single switch, CSS visible/hidden, no confirmation reuse, source-only drafts, and 360/390 logical widths. No additional real model call or approval.",
+  "limitations": "No automatic draft saving or recovery after full reload, closing page, or external changes to current session via another tab; manual in-page switch protection only. Not a production or external-user test."
+}
