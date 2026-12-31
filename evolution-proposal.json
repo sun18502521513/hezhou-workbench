@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "record_id": "evolution-001",
+  "input_record_sha256": "621a6debb72309a98253d9f6aab856c1f54745dedc249d3aa362c9c8cd6395e3",
+  "evidence": [
+    {
+      "metric": "first_browser_checks_passed",
+      "count": 12,
+      "sha256": "26ea3bab4f954d3efe13908d33bc573314e77233521c0958f4628b52dbaa43d2",
+      "source": "evolution-record.json#sanitized_test_summaries"
+    },
+    {
+      "metric": "resumed_browser_checks_passed",
+      "count": 22,
+      "sha256": "8b88a814ad9b5d842d6e22216ed257c74349fe0ec1925ced56054bdfe1bf081c",
+      "source": "evolution-record.json#sanitized_test_summaries"
+    },
+    {
+      "metric": "restart_bind_checks_passed",
+      "count": 4,
+      "sha256": "e245be2609a304ee7b903ab0f4a71430b76cbcf5f53054b84fc4a2eb7e1bb257",
+      "source": "evolution-record.json#sanitized_test_summaries"
+    },
+    {
+      "metric": "copy_inode_tamper_checks_passed",
+      "count": 6,
+      "sha256": "9493b11a9b09d49e4473ee6bc38a004c5ba8242cba8c9d7c1736909c867b1990",
+      "source": "evolution-record.json#sanitized_test_summaries"
+    }
+  ],
+  "finding": "同一端口首次真实浏览器验收在模型回执后重启失败；模型和待审批原哈希此前已持久化。",
+  "hypothesis_unverified": "旧服务器禁止地址复用，HTTP连接结束后的TIME_WAIT可能阻止同端口立即重启；旧QA没有保留具体socket errno，因此根因仍属推断。",
+  "accepted_candidate": {
+    "scope": "新隔离候选server.py",
+    "change": "127.0.0.1绑定允许同端口复用；会话仍持有独占flock",
+    "risk": "避免第二服务器读取并重复派发",
+    "unchanged": [
+      "固定公开输入",
+      "模型无工具",
+      "核心18+2文件",
+      "完整原哈希审批",
+      "会话令牌",
+      "同源",
+      "授权边界"
+    ]
+  },
+  "outcome": {
+    "restart_bind_checks_passed": 4,
+    "core_regression_passed": 42,
+    "resumed_browser_checks_passed": 22,
+    "copy_inode_tamper_checks_passed": 6,
+    "actual_local_actions": 2,
+    "actual_model_calls": 1,
+    "independent_readback": "PASS"
+  },
+  "next_candidate": {
+    "action": "structured_retro_export_and_review",
+    "automatic_apply": false,
+    "required": [
+      "independent_regression",
+      "risk_review",
+      "explicit_user_approval"
+    ],
+    "forbidden": [
+      "modify_core_automatically",
+      "expand_permissions",
+      "add_tools",
+      "incur_fees"
+    ]
+  },
+  "rollback": "将allow_reuse_address改回False；仍可经新端口恢复已有会话，不自动重跑模型。只在独立候选回退。"
+}
