@@ -1,6 +1,30 @@
 "use strict";
 const $=id=>document.getElementById(id),el=(tag,text,cls)=>{let x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x};
-let snapshot=null,busy=false,displaySession=null;
+let snapshot=null,busy=false,displaySession=null,confirmed=false,requestSerial=0;
+const STATUS_TIMEOUT_MS=10000;
+function validateSnapshot(d){
+ if(!d||typeof d!=="object"||Array.isArray(d)||!("state" in d)||typeof d.token!=="string"||!/^[a-f0-9]{64}$/.test(d.token)||(d.revision!=="empty"&&!(typeof d.revision==="string"&&/^[a-f0-9]{64}$/.test(d.revision))))throw Error("状态响应格式无效");
+ if(d.state!==null&&(!d.state||!["preview","failed","awaiting_approval","PASS"].includes(d.state.phase)))throw Error("状态阶段无效");
+ if(d.managed===true&&(!Array.isArray(d.sessions)||!d.sessions.includes(d.session_id)||typeof d.registry_ok!=="boolean"))throw Error("会话响应格式无效");
+ return d;
+}
+// Never label cached proof as a currently verified state. Keep unsent local text
+// in its original page only; no hidden persistence or authorization transfer.
+function unconfirmed(message){
+ confirmed=false;
+ for(let id of ["source","text","create","send-check","advance","download-report","session-list","open-session","new-session-check","new-session"])$(id).disabled=true;
+ $("send-check").checked=false;$("new-session-check").checked=false;$("workspace").textContent="状态未知";$("model").textContent="—";$("count").textContent="—";$("verified").textContent="未知";
+ for(let id of ["tasks","approval","result","receipt"])$(id).replaceChildren(el("p","当前服务状态未核实，之前的结果不代表本次验真。","warn"));
+ $("events").textContent="当前状态未知";$("download-status").textContent="未能确认当前验真状态，不可下载。";
+ $("notice").textContent=message;$("status-freshness").textContent="当前状态未知；旧回执不代表本次核实。";$("refresh").disabled=busy;
+}
+async function readStatus(){
+ let controller=new AbortController(),timer=setTimeout(()=>controller.abort(),STATUS_TIMEOUT_MS);
+ try{let r=await fetch("/api/status",{signal:controller.signal,cache:"no-store"});if(!r.ok)throw Error("本地状态读取失败");return validateSnapshot(await r.json());}
+ finally{clearTimeout(timer)}
+}
+function showConfirmed(d){confirmed=true;render(d);$("refresh").disabled=false;$("status-freshness").textContent="最近本机成功核实："+new Date().toLocaleTimeString()+"；非实时监测，每次操作仍由服务端重新核验。";}
+
 function receiptTime(r){if(r?.time_basis==="api_acceptance"&&r.accepted_utc)return "服务端接受时间（UTC）："+r.accepted_utc;if(r?.time_basis==="legacy_file_created"&&r.record_created_utc)return "旧版未保存明确点击时间；回执文件创建时间（UTC）："+r.record_created_utc;return "旧版未保存明确点击时间。";}
 function receiptPanel(s){let box=el("div",undefined,"receipt-panel");box.append(el("h3","持久授权与验收回执"));
 let c=s?.consent_receipt,m=s?.model_receipt,a=s?.approval_receipt;
@@ -23,7 +47,29 @@ else $("approval").append(el("p","暂无待审批操作。","muted"));
 if(s?.model){let q=el("div",undefined,"result-summary");q.append(el("b","真实模型回执"),el("p",s.model.elapsed_ms+"ms · 工具事件 "+s.model.observed_tool_events));$("result").append(q)}
 if(phase==="PASS"){let q=el("div",undefined,"result-summary");q.append(el("strong","PASS"),el("p",s.proof.bytes+" bytes"),el("code",s.proof.sha256));$("result").append(q,el("pre",s.report))}
 else $("result").append(el("p","报告将在验真后显示。","muted"));}
-async function downloadReport(){if(busy||snapshot?.state?.phase!=="PASS"||!snapshot.state.proof)return;busy=true;let prev=snapshot;let label=prev.session_id||"local";$("download-status").textContent="正在重新验真并下载报告…";render(prev);try{let headers={"X-Workspace-Token":prev.token,"X-Revision":prev.revision,"X-Report-SHA256":prev.state.proof.sha256};if(prev.managed)headers["X-Session-ID"]=prev.session_id;let response=await fetch("/api/report-download",{headers,cache:"no-store"});if(!response.ok)throw Error("报告尚未通过重新验真或会话已变化，请刷新。");let data=await response.arrayBuffer();if(data.byteLength!==prev.state.proof.bytes)throw Error("文件字节数不匹配");let hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),x=>x.toString(16).padStart(2,"0")).join("");if(hash!==prev.state.proof.sha256)throw Error("文件 SHA-256 不匹配");let u=URL.createObjectURL(new Blob([data],{type:"text/plain;charset=utf-8"}));let link=document.createElement("a");link.href=u;link.download="hezhou-report-"+label+".txt";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);$("download-status").textContent="文件已交给浏览器下载；本机字节及 SHA-256 校验通过。";}catch(error){$("download-status").textContent=error.message;try{let status=await fetch("/api/status");if(status.ok)snapshot=await status.json()}catch(_){}}finally{busy=false;render(snapshot)}}
-async function refresh(){if(busy)return;try{let r=await fetch("/api/status");if(!r.ok)throw Error("本地状态读取失败");render(await r.json());$("notice").textContent="状态已读取。"}catch(e){$("notice").textContent=e.message}}
-async function act(endpoint,extra={}){if(busy||!snapshot)return;busy=true;let prev=snapshot;$("notice").textContent="正在执行，请勿重复操作…";render(prev);try{let event_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");let headers={"Content-Type":"application/json","X-Workspace-Token":prev.token};if(prev.managed)headers["X-Session-ID"]=prev.session_id;let r=await fetch("/api/"+endpoint,{method:"POST",headers,body:JSON.stringify({revision:prev.revision,event_id,...extra})});let d=await r.json();if(!r.ok)throw Error(d.error);snapshot=d;$("notice").textContent="操作完成："+(d.state?.phase||"空白会话");}catch(e){$("notice").textContent=e.message;try{let r=await fetch("/api/status");if(r.ok)snapshot=await r.json()}catch(_){}}finally{busy=false;render(snapshot)}}
-$("create").onclick=()=>act("create",{source_url:$("source").value,text:$("text").value});$("send-check").onchange=()=>{$("advance").disabled=busy||snapshot?.state?.phase!=="preview"||!$("send-check").checked};$("advance").onclick=()=>{if($("send-check").checked)act("advance",{input_hash:snapshot.state.input_hash,consent:"public-text-only-one-subscription-call"})};$("refresh").onclick=refresh;$("download-report").onclick=downloadReport;$("session-list").onchange=()=>{$("open-session").disabled=busy||snapshot?.registry_ok===false||snapshot?.session_id===$("session-list").value};$("open-session").onclick=()=>{if(snapshot?.managed&&!$("open-session").disabled)act("open-session",{target:$("session-list").value})};$("new-session-check").onchange=()=>{$("new-session").disabled=busy||snapshot?.registry_ok===false||!$("new-session-check").checked};$("new-session").onclick=()=>{if(snapshot?.managed&&$("new-session-check").checked)act("new-session")};refresh();
+async function downloadReport(){
+ if(busy||!confirmed||snapshot?.state?.phase!=="PASS"||!snapshot.state.proof)return;
+ busy=true;let prev=snapshot,id=++requestSerial,label=prev.session_id||"local";unconfirmed("正在重新验真报告…");$("download-status").textContent="正在重新验真并下载报告…";
+ let controller=new AbortController(),timer=setTimeout(()=>controller.abort(),STATUS_TIMEOUT_MS);
+ try{
+  let headers={"X-Workspace-Token":prev.token,"X-Revision":prev.revision,"X-Report-SHA256":prev.state.proof.sha256};if(prev.managed)headers["X-Session-ID"]=prev.session_id;
+  let response=await fetch("/api/report-download",{headers,signal:controller.signal,cache:"no-store"});if(!response.ok)throw Error("报告尚未通过重新验真或会话已变化，请刷新。");
+  let data=await response.arrayBuffer();if(data.byteLength!==prev.state.proof.bytes)throw Error("文件字节数不匹配");
+  let hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),x=>x.toString(16).padStart(2,"0")).join("");if(hash!==prev.state.proof.sha256)throw Error("文件 SHA-256 不匹配");
+  if(id!==requestSerial)return;
+  let u=URL.createObjectURL(new Blob([data],{type:"text/plain;charset=utf-8"}));let link=document.createElement("a");link.href=u;link.download="hezhou-report-"+label+".txt";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+  busy=false;showConfirmed(prev);$("download-status").textContent="文件已交给浏览器下载；本机字节及 SHA-256 校验通过。";
+ }catch(error){if(id===requestSerial){busy=false;unconfirmed("未能确认当前状态："+error.message+" 请点击刷新状态。");}}
+ finally{clearTimeout(timer)}
+}
+async function refresh(){
+ if(busy)return;busy=true;let id=++requestSerial;unconfirmed("正在重新核实本机状态…");
+ try{let d=await readStatus();if(id!==requestSerial)return;busy=false;showConfirmed(d);$("notice").textContent="状态已读取。";}
+ catch(e){if(id===requestSerial){busy=false;unconfirmed("未能确认当前状态：本地服务失联、响应无效或读取超时。请点击刷新状态。");}}
+}
+async function act(endpoint,extra={}){
+ if(busy||!confirmed||!snapshot)return;busy=true;let prev=snapshot,id=++requestSerial;unconfirmed("正在执行，请勿重复操作…");
+ try{let event_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");let headers={"Content-Type":"application/json","X-Workspace-Token":prev.token};if(prev.managed)headers["X-Session-ID"]=prev.session_id;let r=await fetch("/api/"+endpoint,{method:"POST",headers,body:JSON.stringify({revision:prev.revision,event_id,...extra})});let d=await r.json();if(!r.ok)throw Error(d.error||"操作未确认");d=validateSnapshot(d);if(id!==requestSerial)return;busy=false;showConfirmed(d);$("notice").textContent="操作完成："+(d.state?.phase||"空白会话");}
+ catch(e){if(id===requestSerial){busy=false;unconfirmed("未能确认当前状态："+e.message+" 请点击刷新状态；不会自动重试操作。");}}
+}
+$("create").onclick=()=>act("create",{source_url:$("source").value,text:$("text").value});$("send-check").onchange=()=>{$("advance").disabled=busy||!confirmed||snapshot?.state?.phase!=="preview"||!$("send-check").checked};$("advance").onclick=()=>{if(confirmed&&$("send-check").checked)act("advance",{input_hash:snapshot.state.input_hash,consent:"public-text-only-one-subscription-call"})};$("refresh").onclick=refresh;$("download-report").onclick=downloadReport;$("session-list").onchange=()=>{$("open-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||snapshot?.session_id===$("session-list").value};$("open-session").onclick=()=>{if(snapshot?.managed&&!$("open-session").disabled)act("open-session",{target:$("session-list").value})};$("new-session-check").onchange=()=>{$("new-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||!$("new-session-check").checked};$("new-session").onclick=()=>{if(snapshot?.managed&&$("new-session-check").checked)act("new-session")};refresh();

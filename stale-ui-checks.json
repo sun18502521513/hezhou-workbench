@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "baseline_reproducible_checks": {
+    "authentic_existing_pass": true,
+    "real_ui_initial_pass": true,
+    "reproduced_pass_stays_after_refresh_failed": true,
+    "reproduced_download_enabled_after_failure": true,
+    "reproduced_pass_receipt_stale": true,
+    "receipt_still_claims_verified": true,
+    "original_receipt_unchanged": true
+  },
+  "candidate_actual_chrome_checks": {
+    "authentic_existing_pass": true,
+    "real_ui_initial_pass": true,
+    "failed_refresh_marks_status_unknown": true,
+    "offline_report_and_receipt_not_current_pass": true,
+    "offline_all_transaction_controls_disabled": true,
+    "offline_refresh_enabled": true,
+    "offline_freshness_label_explicit_unknown": true,
+    "same_report_after_explicit_reconnect": true,
+    "online_freshness_warns_not_realtime": true,
+    "unchanged_existing_receipt_bytes": true,
+    "existing_verified_browser_download_bytes_unchanged": true,
+    "failed_download_marks_unknown_and_no_retry": true,
+    "new_session_keeps_original_contract": true,
+    "draft_retained_during_same_session_outage": true,
+    "draft_retained_after_same_session_recovery": true,
+    "rejected_create_fail_closed": true,
+    "rejected_create_no_write": true,
+    "rejected_create_draft_retained": true,
+    "recovered_preview_has_no_model_permission": true,
+    "new_session_never_dispatches_model": true,
+    "slow_response_disables_writes_and_refresh": true,
+    "timeout_explicit_unknown": true,
+    "manual_reconnect_does_not_restore_consent": true,
+    "old_delayed_response_cannot_restore_other_session": true,
+    "all_isolated_managed_sessions_no_native_or_approval": true,
+    "original_receipt_unchanged": true
+  },
+  "regression_counts": {
+    "existing_session_chrome": 18,
+    "existing_session_http": 17,
+    "existing_receipt_http": 12,
+    "existing_report_delivery": 14,
+    "managed_launcher": 6
+  },
+  "new_model_dispatches": 0,
+  "scope": "actual local Chrome; previous approved public sample read-only; temporary managed registry; deliberately delayed actual status response; no production proof"
+}

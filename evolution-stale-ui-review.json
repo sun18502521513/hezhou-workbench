@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "review_id": "stale-receipt-status-005",
+  "source_type": "actual_local_browser_sanitized_checks",
+  "summary_sha256": "471aed31ed5cda586b033e848261a698cad1a72f323f31aa7cb02e9cc0f5e668",
+  "baseline_reproducible_count": 7,
+  "verified_count": 26,
+  "regression_count": 67,
+  "observed_issue": "V0.9.1 实测本机服务断开且刷新失败，页面依然显示先前 PASS、验真回执和启用下载，易混淆旧状态和当次验真。",
+  "impact": "断开、慢响应或请求拒绝后继续展示历史结果可能使用户误判当前服务是否可用。",
+  "acceptance": [
+    "offline_or_failed_response_is_explicit_unknown",
+    "all_mutating_controls_and_download_disabled",
+    "only_explicit_refresh_recovers",
+    "timed_out_old_response_cannot_restore_other_session",
+    "same_session_unsent_draft_preserved_without_storage",
+    "no_automatic_consent_or_model_dispatch",
+    "existing_verified_download_bytes_unchanged"
+  ],
+  "recommendation": "接受前端失联退化及明确重新核实提示。保持既有后端权限、模型和产物路径不变。",
+  "candidate_gate": "GO_FOR_REVIEW_ONLY",
+  "automatic_apply": false,
+  "required": [
+    "independent_regression",
+    "risk_review",
+    "explicit_approval_for_scope_change"
+  ],
+  "forbidden": [
+    "expand_permissions",
+    "modify_core_automatically",
+    "access_arbitrary_files",
+    "add_tools",
+    "incur_fees",
+    "resend_model_automatically"
+  ],
+  "rollback": "恢复上一版 HTML/JS；旧会话、报告及审批记录不变。"
+}
