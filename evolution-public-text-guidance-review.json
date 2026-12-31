@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "review_id": "public-text-byte-guidance-007",
+  "source_type": "actual_local_browser_http_sanitized_checks",
+  "summary_sha256": "814d5bb2fbbc26d7465a088aede12d94e6d1fb8a716f025f7d174e4be880a951",
+  "baseline_count": 7,
+  "candidate_count": 47,
+  "regression_count": 111,
+  "observed_issue": "V0.9.3表单显示40–500字，实际服务还有UTF-8 1000字节上限；400普通汉字在表单内可提交，却被服务拒绝并要求刷新才能继续修改。",
+  "impact": "中文等多字节输入首用易误判边界，形成不必要HTTP请求及编辑中断。",
+  "acceptance": [
+    "unicode_codepoint_and_utf8_counts_match_actual_payload",
+    "known_invalid_input_keeps_original_and_sends_no_create_http",
+    "valid_40_500_char_and_999_1000_byte_boundaries_reach_server_exactly",
+    "emoji_and_decomposed_unicode_not_silently_rewritten",
+    "server_bypass_negative_cases_still_fail",
+    "separate_consent_and_approval_unchanged"
+  ],
+  "recommendation": "仅提示并拦截确定不符合基础输入限制的情况；不放宽服务端、不过滤或自动改写文本。",
+  "candidate_gate": "GO_FOR_REVIEW_ONLY",
+  "automatic_apply": false,
+  "required": [
+    "independent_regression",
+    "risk_review",
+    "explicit_approval_for_scope_change"
+  ],
+  "forbidden": [
+    "weaken_server_validation",
+    "automatically_rewrite_user_text",
+    "expand_permissions",
+    "add_tools",
+    "incur_fees",
+    "send_without_explicit_consent"
+  ],
+  "rollback": "恢复上一版公开文档HTML与JS；已建会话及原服务端契约不变。"
+}

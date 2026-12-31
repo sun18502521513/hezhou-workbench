@@ -2,6 +2,26 @@
 const $=id=>document.getElementById(id),el=(tag,text,cls)=>{let x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x};
 let snapshot=null,busy=false,displaySession=null,confirmed=false,requestSerial=0;
 const STATUS_TIMEOUT_MS=10000;
+// Only definite, local input constraints. Do not rewrite user text or replace
+// the authoritative server validation (including whitelist and privacy checks).
+function textAssessment(value){
+ let chars=Array.from(value).length,bytes=new TextEncoder().encode(value).length,reason="";
+ if(chars<40||chars>500)reason="请输入 40–500 个字符。";
+ else if(bytes>1000)reason="UTF-8 超过 1000 字节；请缩短摘要，中文通常占多个字节。";
+ else if(value!==value.trim())reason="请删除首尾空白。";
+ else if((value.match(/\n/g)||[]).length>3)reason="最多允许 3 个换行。";
+ else if(value.normalize("NFKC")!==value)reason="存在全角或兼容字符、未规范组合字符；请手动修正，例如改用半角逗号。不会自动改写。";
+ else if(/[\p{So}\p{Cs}]/u.test(value))reason="存在不支持的表情或其他符号；请手动修正。";
+ return {chars,bytes,reason};
+}
+function updateTextBudget(){
+ let a=textAssessment($("text").value);
+ $("text-budget").textContent="字符 "+a.chars+" / 500 · UTF-8 "+a.bytes+" / 1000 字节";
+ $("text-guidance").textContent=a.reason||"基础检查通过；服务器仍会独立核验字符、来源及隐私。";
+ $("text-guidance").className=a.reason?"warn":"muted";
+ return a;
+}
+
 function validateSnapshot(d){
  if(!d||typeof d!=="object"||Array.isArray(d)||!("state" in d)||typeof d.token!=="string"||!/^[a-f0-9]{64}$/.test(d.token)||(d.revision!=="empty"&&!(typeof d.revision==="string"&&/^[a-f0-9]{64}$/.test(d.revision))))throw Error("状态响应格式无效");
  if(typeof d.provider_file_available!=="boolean")throw Error("本机CLI状态响应格式无效");
@@ -47,7 +67,7 @@ if(phase==="awaiting_approval"){let b=el("div",undefined,"approval");b.append(el
 else $("approval").append(el("p","暂无待审批操作。","muted"));
 if(s?.model){let q=el("div",undefined,"result-summary");q.append(el("b","真实模型回执"),el("p",s.model.elapsed_ms+"ms · 工具事件 "+s.model.observed_tool_events));$("result").append(q)}
 if(phase==="PASS"){let q=el("div",undefined,"result-summary");q.append(el("strong","PASS"),el("p",s.proof.bytes+" bytes"),el("code",s.proof.sha256));$("result").append(q,el("pre",s.report))}
-else $("result").append(el("p","报告将在验真后显示。","muted"));}
+else $("result").append(el("p","报告将在验真后显示。","muted"));updateTextBudget();}
 async function downloadReport(){
  if(busy||!confirmed||snapshot?.state?.phase!=="PASS"||!snapshot.state.proof)return;
  busy=true;let prev=snapshot,id=++requestSerial,label=prev.session_id||"local";unconfirmed("正在重新验真报告…");$("download-status").textContent="正在重新验真并下载报告…";
@@ -73,4 +93,4 @@ async function act(endpoint,extra={}){
  try{let event_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");let headers={"Content-Type":"application/json","X-Workspace-Token":prev.token};if(prev.managed)headers["X-Session-ID"]=prev.session_id;let r=await fetch("/api/"+endpoint,{method:"POST",headers,body:JSON.stringify({revision:prev.revision,event_id,...extra})});let d=await r.json();if(!r.ok)throw Error(d.error||"操作未确认");d=validateSnapshot(d);if(id!==requestSerial)return;busy=false;showConfirmed(d);$("notice").textContent="操作完成："+(d.state?.phase||"空白会话");}
  catch(e){if(id===requestSerial){busy=false;unconfirmed("未能确认当前状态："+e.message+" 请点击刷新状态；不会自动重试操作。");}}
 }
-$("create").onclick=()=>act("create",{source_url:$("source").value,text:$("text").value});$("send-check").onchange=()=>{$("advance").disabled=busy||!confirmed||snapshot?.provider_file_available!==true||snapshot?.state?.phase!=="preview"||!$("send-check").checked};$("advance").onclick=()=>{if(confirmed&&snapshot?.provider_file_available===true&&$("send-check").checked)act("advance",{input_hash:snapshot.state.input_hash,consent:"public-text-only-one-subscription-call"})};$("refresh").onclick=refresh;$("download-report").onclick=downloadReport;$("session-list").onchange=()=>{$("open-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||snapshot?.session_id===$("session-list").value};$("open-session").onclick=()=>{if(snapshot?.managed&&!$("open-session").disabled)act("open-session",{target:$("session-list").value})};$("new-session-check").onchange=()=>{$("new-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||!$("new-session-check").checked};$("new-session").onclick=()=>{if(snapshot?.managed&&$("new-session-check").checked)act("new-session")};refresh();
+$("text").addEventListener("input",updateTextBudget);$("create").onclick=()=>{if(!confirmed||busy||snapshot?.state!==null)return;let a=updateTextBudget();if(a.reason){$("notice").textContent="未向服务发送："+a.reason;return;}act("create",{source_url:$("source").value,text:$("text").value});};$("send-check").onchange=()=>{$("advance").disabled=busy||!confirmed||snapshot?.provider_file_available!==true||snapshot?.state?.phase!=="preview"||!$("send-check").checked};$("advance").onclick=()=>{if(confirmed&&snapshot?.provider_file_available===true&&$("send-check").checked)act("advance",{input_hash:snapshot.state.input_hash,consent:"public-text-only-one-subscription-call"})};$("refresh").onclick=refresh;$("download-report").onclick=downloadReport;$("session-list").onchange=()=>{$("open-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||snapshot?.session_id===$("session-list").value};$("open-session").onclick=()=>{if(snapshot?.managed&&!$("open-session").disabled)act("open-session",{target:$("session-list").value})};$("new-session-check").onchange=()=>{$("new-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||!$("new-session-check").checked};$("new-session").onclick=()=>{if(snapshot?.managed&&$("new-session-check").checked)act("new-session")};refresh();
