@@ -10,6 +10,11 @@ import receipt_view as rv
 import session_registry as sr
 import report_delivery as delivery
 ASSETS={'/':('public_input.html','text/html'),'/app.js':('public_input.js','text/javascript'),'/style.css':('public_input.css','text/css')}
+def provider_file_available():
+ # Local file predicate only: not an authentication, quota, or service probe.
+ # ask() retains the same check again at the actual dispatch boundary.
+ try:return pathlib.Path(doc.n.CLI).is_file() and os.access(doc.n.CLI,os.X_OK)
+ except OSError:return False
 class Server(http.server.ThreadingHTTPServer):
  daemon_threads=True;allow_reuse_address=True
  def __init__(self,port,session):
@@ -54,7 +59,7 @@ class Server(http.server.ThreadingHTTPServer):
   except (ValueError,KeyError,TypeError,OSError,ri.n.Rejected,subprocess.TimeoutExpired):
    return {'phase':'failed','reason':'输入、批准或产物契约不能验证。不会继续执行。'}
  def status(self):
-  s=self.state();return {'state':s,'revision':digest(s) if s else 'empty','task_id':self.workspace.name if s else None,'token':self.token}
+  s=self.state();return {'state':s,'revision':digest(s) if s else 'empty','task_id':self.workspace.name if s else None,'token':self.token,'provider_file_available':provider_file_available()}
 class ManagedServer(Server):
  def __init__(self,port,root):
   self.registry=sr.Registry(root)
@@ -67,7 +72,7 @@ class ManagedServer(Server):
    s=self.state();ok=True
   except (ValueError,KeyError,TypeError,OSError,UnicodeError):
    s={'phase':'failed','reason':'会话目录无法验真，停止新建、切换和模型调用。'};ok=False
-  return {'state':s,'revision':digest({'session':label,'state':s}),'task_id':self.workspace.name if s else None,'token':self.token,'managed':True,'registry_ok':ok,'session_id':label,'sessions':self.registry.data['sessions']}
+  return {'state':s,'revision':digest({'session':label,'state':s}),'task_id':self.workspace.name if s else None,'token':self.token,'provider_file_available':provider_file_available(),'managed':True,'registry_ok':ok,'session_id':label,'sessions':self.registry.data['sessions']}
  def switch(self,event,action,target=None):
   label,lock=self.registry.stage(event,action,target)
   old=self.lock;self.lock=lock;self.session=self.registry.root/label;self.workspace=self.session/'nucleus-real-run-public-input';self.token=secrets.token_hex(32)
@@ -138,6 +143,10 @@ class Handler(OldHandler):
      store(event,req);s.workspace.mkdir(mode=0o700,exist_ok=False);store(s.workspace/'input.json',value)
     elif action=='/api/advance':
      if not state or state['phase']!='preview' or d['input_hash']!=state['input_hash'] or d['consent']!=doc.CONSENT or (s.session/'started.json').exists():raise ValueError('not ready or consent mismatch')
+     # A known unavailable executable has not been dispatched. Block BEFORE
+     # durable intent so the same preview can be used after an explicit refresh.
+     # Once intent has been written the original no-auto-retry rule remains.
+     if not provider_file_available():return self.write(409,{'error':'未找到可执行的官方 Codex CLI；未登记派发、未调用模型。修复本机安装后请刷新并重新明确同意。'})
      store(event,req);store(s.session/'started.json',{'event':d['event_id'],'input_hash':d['input_hash'],'consent':d['consent'],'accepted_utc':rv.now_utc()})
      doc.prepare(s.workspace,d['input_hash'],d['consent'])
     else:

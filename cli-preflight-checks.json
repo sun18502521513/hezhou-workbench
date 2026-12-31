@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "baseline_reproduction": {
+    "provider_fixture_really_missing": true,
+    "valid_preview_created_without_provider": true,
+    "old_enables_consent_with_missing_file": true,
+    "old_enables_send_with_missing_file": true,
+    "old_persists_intent_despite_no_provider": true,
+    "old_marks_known_missing_as_uncertain_failed": true,
+    "old_never_produced_native_result": true,
+    "old_cannot_recover_same_preview": true
+  },
+  "candidate_actual_chrome_http_checks": {
+    "provider_fixture_really_missing": true,
+    "valid_preview_created_without_provider": true,
+    "missing_cli_explicit_status": true,
+    "missing_cli_disables_model_consent_and_send": true,
+    "missing_cli_preserves_preview_source_and_hash": true,
+    "direct_missing_provider_rejected_without_event": true,
+    "preview_bytes_unchanged_after_missing_provider_rejection": true,
+    "nonexecutable_file_treated_unavailable": true,
+    "real_executable_file_recognized_without_call": true,
+    "same_preview_enabled_after_refresh_and_consent_not_inherited": true,
+    "file_presence_not_login_claim": true,
+    "explicit_checkbox_required_when_ready": true,
+    "stale_ready_snapshot_cannot_record_dispatch": true,
+    "stale_rejection_recovery_still_preview": true,
+    "old_authentic_pass_with_missing_provider": true,
+    "old_actual_browser_report_sha_match_without_provider": true,
+    "old_original_receipt_bytes_unchanged": true,
+    "new_local_session_zero_native_or_approval_artifacts": true
+  },
+  "regression_counts": {
+    "existing_stale_state_chrome": 26,
+    "existing_session_chrome": 18,
+    "existing_session_http": 17,
+    "existing_receipt_http": 12,
+    "existing_report_delivery": 14,
+    "managed_launcher": 6
+  },
+  "new_model_dispatches": 0,
+  "scope": "Actual local Chrome plus HTTP; process-local provider path pointed at temporary nonexistent or non-executable fixture. Original executable path restored for file readiness check only, never executed. Prior approved public sample read-only. No login, quota or service availability claim."
+}

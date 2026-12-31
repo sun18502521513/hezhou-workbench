@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "review_id": "native-cli-file-preflight-006",
+  "source_type": "actual_local_browser_http_sanitized_checks",
+  "summary_sha256": "9b9e017cd3e20ba269e4a2fb748d724737af1e9cb5f11d345033aa68a8c351b5",
+  "baseline_count": 8,
+  "candidate_count": 18,
+  "regression_count": 93,
+  "observed_issue": "V0.9.2在CLI文件不存在时，仍允许发送并先持久登记派发，旧预览不可恢复。",
+  "impact": "首次使用或本机安装异常时，用户可能丢失可直接复用的任务预览，并误解实际模型调用。",
+  "acceptance": [
+    "known_missing_or_nonexecutable_file_denies_before_durable_intent",
+    "stale_ready_snapshot_denied_without_event",
+    "valid_preview_remains_unchanged",
+    "file_available_does_not_claim_login_or_service",
+    "refresh_and_new_explicit_consent_required",
+    "actual_prior_report_sha_unchanged",
+    "unknown_dispatched_intent_never_retried"
+  ],
+  "recommendation": "仅加可执行文件前置判定；保留官方固定路径及原调用防重。",
+  "candidate_gate": "GO_FOR_REVIEW_ONLY",
+  "automatic_apply": false,
+  "required": [
+    "independent_regression",
+    "risk_review",
+    "explicit_approval_for_scope_change"
+  ],
+  "forbidden": [
+    "install_provider",
+    "change_proxy_or_system_settings",
+    "invoke_provider_for_readiness",
+    "expand_permissions",
+    "automatically_retry_unknown_dispatch",
+    "add_tools",
+    "incur_fees"
+  ],
+  "rollback": "恢复上一版工作台三文件；保留原注册表、预览和授权审批记录。"
+}
