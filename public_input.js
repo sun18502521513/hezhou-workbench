@@ -2,6 +2,10 @@
 const $=id=>document.getElementById(id),el=(tag,text,cls)=>{let x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x};
 let snapshot=null,busy=false,displaySession=null,confirmed=false,requestSerial=0;
 const STATUS_TIMEOUT_MS=10000;
+// A timed-out POST may have reached the durable ledger. Never retry it.
+// Advance/approval run bounded core subprocesses, so give their response
+// more time than local preview/session operations.
+function actionResponseTimeout(endpoint){return endpoint==="advance"||endpoint==="approve"?180000:15000;}
 // Only definite, local input constraints. Do not rewrite user text or replace
 // the authoritative server validation (including whitelist and privacy checks).
 function textAssessment(value){
@@ -90,7 +94,9 @@ async function refresh(){
 }
 async function act(endpoint,extra={}){
  if(busy||!confirmed||!snapshot)return;busy=true;let prev=snapshot,id=++requestSerial;unconfirmed("正在执行，请勿重复操作…");
- try{let event_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");let headers={"Content-Type":"application/json","X-Workspace-Token":prev.token};if(prev.managed)headers["X-Session-ID"]=prev.session_id;let r=await fetch("/api/"+endpoint,{method:"POST",headers,body:JSON.stringify({revision:prev.revision,event_id,...extra})});let d=await r.json();if(!r.ok)throw Error(d.error||"操作未确认");d=validateSnapshot(d);if(id!==requestSerial)return;busy=false;showConfirmed(d);$("notice").textContent="操作完成："+(d.state?.phase||"空白会话");}
- catch(e){if(id===requestSerial){busy=false;unconfirmed("未能确认当前状态："+e.message+" 请点击刷新状态；不会自动重试操作。");}}
+ let controller=new AbortController(),timer=setTimeout(()=>controller.abort(),actionResponseTimeout(endpoint));
+ try{let event_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");let headers={"Content-Type":"application/json","X-Workspace-Token":prev.token};if(prev.managed)headers["X-Session-ID"]=prev.session_id;let r=await fetch("/api/"+endpoint,{method:"POST",headers,body:JSON.stringify({revision:prev.revision,event_id,...extra}),signal:controller.signal});let d=await r.json();if(!r.ok)throw Error(d.error||"操作未确认");d=validateSnapshot(d);if(id!==requestSerial)return;busy=false;showConfirmed(d);$("notice").textContent="操作完成："+(d.state?.phase||"空白会话");}
+ catch(e){if(id===requestSerial){busy=false;unconfirmed(controller.signal.aborted?"操作回执等待超时；服务可能仍在执行或已经提交。请点击刷新状态核实；不会自动重试操作。":"未能确认当前状态："+e.message+" 请点击刷新状态；不会自动重试操作。");}}
+ finally{clearTimeout(timer)}
 }
 $("text").addEventListener("input",updateTextBudget);$("create").onclick=()=>{if(!confirmed||busy||snapshot?.state!==null)return;let a=updateTextBudget();if(a.reason){$("notice").textContent="未向服务发送："+a.reason;return;}act("create",{source_url:$("source").value,text:$("text").value});};$("send-check").onchange=()=>{$("advance").disabled=busy||!confirmed||snapshot?.provider_file_available!==true||snapshot?.state?.phase!=="preview"||!$("send-check").checked};$("advance").onclick=()=>{if(confirmed&&snapshot?.provider_file_available===true&&$("send-check").checked)act("advance",{input_hash:snapshot.state.input_hash,consent:"public-text-only-one-subscription-call"})};$("refresh").onclick=refresh;$("download-report").onclick=downloadReport;$("session-list").onchange=()=>{$("open-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||snapshot?.session_id===$("session-list").value};$("open-session").onclick=()=>{if(snapshot?.managed&&!$("open-session").disabled)act("open-session",{target:$("session-list").value})};$("new-session-check").onchange=()=>{$("new-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||!$("new-session-check").checked};$("new-session").onclick=()=>{if(snapshot?.managed&&$("new-session-check").checked)act("new-session")};refresh();

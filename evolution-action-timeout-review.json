@@ -1,0 +1,9 @@
+{
+  "version": "0.9.5",
+  "problem": "POST has no response deadline; after durable local create, withheld real HTTP acknowledgement leaves UI busy and refresh disabled",
+  "baseline": "6/6 observed, including 17 seconds stuck, one successful persisted preview",
+  "change": "Only public input JS; abort response wait after 15 seconds for preview/session, 180 seconds for model/approval. Timeout means unknown, never cancellation or failure. Manual refresh only; unchanged server revision, token, consent and durable ledger.",
+  "verification": "Real isolated Chrome and real loopback HTTP: 14/14 candidate checks, twice executed; 158/158 existing checks. No additional model or approval. Long-action budget checked, no real dispatch in this release.",
+  "limitations": "Does not cancel a server transaction; explicit refresh can still time out if server is processing. No automatic retry or polling; no production SLA.",
+  "next": "Use actual task and feedback to find another genuine problem, not inflate version count."
+}

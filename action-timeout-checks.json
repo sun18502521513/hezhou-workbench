@@ -1,0 +1,40 @@
+{
+  "version": "0.9.5",
+  "baseline": {
+    "backend_real_create_accepted_and_persisted": true,
+    "one_real_create_post": true,
+    "inflight_actions_disabled": true,
+    "old_still_busy_after_17s_with_refresh_disabled": true,
+    "no_automatic_resend": true,
+    "no_model_approval_or_dispatch_records": true
+  },
+  "candidate": {
+    "backend_real_create_accepted_and_persisted": true,
+    "one_real_create_post": true,
+    "inflight_actions_disabled": true,
+    "fast_action_timeout_observed": true,
+    "unknown_not_claiming_failure_or_success": true,
+    "no_automatic_post_or_status_retry": true,
+    "manual_refresh_recovers_committed_preview_no_new_create": true,
+    "late_create_receipt_cannot_undo_confirmed_session_switch": true,
+    "real_session_switch_committed_once": true,
+    "switch_timeout_unknown_without_auto_retry": true,
+    "manual_refresh_recovers_actual_session_once": true,
+    "late_switch_ack_does_not_replace_fresh_status": true,
+    "long_actions_keep_model_core_budget": true,
+    "no_model_approval_or_dispatch_records": true
+  },
+  "regression_checks_passed": {
+    "public_text": 47,
+    "cli_preflight": 18,
+    "stale_ui": 26,
+    "session_browser": 18,
+    "sessions_http": 17,
+    "receipts": 12,
+    "report_delivery": 14,
+    "managed_launcher": 6
+  },
+  "new_native_model_calls": 0,
+  "new_approvals": 0,
+  "fault_injection": "real backend response held after transaction and released outside server lock; not a fake success"
+}
