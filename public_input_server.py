@@ -1,0 +1,91 @@
+# coding: utf-8
+"""Independent public documentation workbench using the existing local approval core."""
+import argparse,fcntl,hashlib,http.server,json,os,pathlib,re,secrets,subprocess,sys,threading
+HERE=pathlib.Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE/'core/v0.6'))
+import public_doc as doc
+import real_intake as ri
+from server import Handler as OldHandler,digest,store,read
+ASSETS={'/':('public_input.html','text/html'),'/app.js':('public_input.js','text/javascript'),'/style.css':('public_input.css','text/css')}
+class Server(http.server.ThreadingHTTPServer):
+ daemon_threads=True;allow_reuse_address=True
+ def __init__(self,port,session):
+  self.token=secrets.token_hex(32);self.guard=threading.Lock();self.session=session;self.workspace=session/'nucleus-real-run-public-input'
+  session.mkdir(mode=0o700,parents=True,exist_ok=True)
+  if session.is_symlink() or session.resolve()!=session:raise ValueError('invalid session')
+  self.lock=(session/'server.lock').open('a');fcntl.flock(self.lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+  (session/'events').mkdir(mode=0o700,exist_ok=True)
+  super().__init__(('127.0.0.1',port),Handler)
+ def state(self):
+  w=self.workspace
+  if not w.exists():return None
+  try:
+   d=doc.validate_record(doc.load(w/'input.json'));s=dict(d,phase='preview')
+   if not (self.session/'started.json').exists():return s
+   sent=read(self.session/'started.json')
+   if sent['input_hash']!=d['input_hash'] or sent['consent']!=doc.CONSENT:raise ValueError('send receipt mismatch')
+   if not (w/'pending.json').exists():return dict(s,phase='failed',reason='模型派发未取得完整回执；停止自动重试。')
+   m=doc.load(w/'model-result.json');report=doc.report(d,m);p=doc.load(w/'pending.json')
+   if m['model_mode']!='native_subscription_cli' or m['observed_tool_events']!=0 or p['expected']!=report:raise ValueError('contract mismatch')
+   live=ri.core(w,'status',doc.PROJECT,doc.GOAL);key=p['tasks'][0]['action_hash']
+   s.update(model=m,report=report,hash=key,core_status=live['status'])
+   if live['expected']!=report or live['path']!='evidence.txt' or key!=live['tasks'][0]['action_hash']:raise ValueError('core mismatch')
+   if live['status']=='awaiting_approval' and live['used']==0:
+    if (self.session/'approved.json').exists():return dict(s,phase='failed',reason='审批已提交但未获确认。')
+    return dict(s,phase='awaiting_approval')
+   if live['status']=='succeeded' and live['used']==2:
+    proof=ri.core(w,'verify',doc.PROJECT,doc.GOAL)
+    data=(w/'.agent-core'/('p-'+doc.PROJECT)/'evidence.txt').read_bytes()
+    if data!=report.encode() or proof['sha256']!=hashlib.sha256(data).hexdigest() or proof['bytes']!=len(data):raise ValueError('readback mismatch')
+    receipt=read(self.session/'approved.json')
+    if receipt['hash']!=key or receipt['input_hash']!=d['input_hash']:raise ValueError('approval mismatch')
+    return dict(s,phase='PASS',proof=proof,events=ri.core(w,'events',doc.PROJECT,doc.GOAL))
+   return dict(s,phase='failed',reason='本地执行状态未达到验收条件。')
+  except (ValueError,KeyError,TypeError,OSError,ri.n.Rejected,subprocess.TimeoutExpired):
+   return {'phase':'failed','reason':'输入、批准或产物契约不能验证。不会继续执行。'}
+ def status(self):
+  s=self.state();return {'state':s,'revision':digest(s) if s else 'empty','task_id':self.workspace.name if s else None,'token':self.token}
+class Handler(OldHandler):
+ def do_GET(self):
+  if not self.host_ok():return self.write(400,{'error':'仅回环Host'})
+  if self.path in ASSETS:
+   f,t=ASSETS[self.path];return self.write(200,(HERE/f).read_bytes(),t)
+  if self.path!='/api/status':return self.write(404,{'error':'未知资源'})
+  with self.server.guard:return self.write(200,self.server.status())
+ def do_POST(self):
+  s=self.server
+  if not self.host_ok() or self.headers.get('Origin')!=f'http://127.0.0.1:{s.server_port}' or self.headers.get('X-Workspace-Token')!=s.token:return self.write(403,{'error':'仅本机同源有效会话'})
+  try:
+   size=int(self.headers.get('Content-Length','0'))
+   if not 0<size<=3000 or self.headers.get('Content-Type')!='application/json':raise ValueError('bad body')
+   d=ri.n.strict_json(self.rfile.read(size).decode());action=self.path
+   fields={'/api/create':{'source_url','text'},'/api/advance':{'input_hash','consent'},'/api/approve':{'role','hash'}}
+   if action not in fields:return self.write(404,{'error':'未知动作'})
+   if type(d) is not dict or set(d)!={'revision','event_id'}|fields[action] or any(type(v) is not str for v in d.values()) or not re.fullmatch(r'[a-f0-9]{32}',d['event_id']):raise ValueError('bad fields')
+   with s.guard:
+    event=s.session/'events'/(d['event_id']+'.json');req={'action':action,'payload':d}
+    if event.exists():
+     if read(event)!=req:raise ValueError('event conflict')
+     out=s.status();out['replay']=True;return self.write(200,out)
+    before=s.status();state=before['state']
+    if d['revision']!=before['revision']:return self.write(409,{'error':'状态已改变'})
+    if action=='/api/create':
+     if state is not None:raise ValueError('already created')
+     value=doc.validated(d['source_url'],d['text'])
+     store(event,req);s.workspace.mkdir(mode=0o700,exist_ok=False);store(s.workspace/'input.json',value)
+    elif action=='/api/advance':
+     if not state or state['phase']!='preview' or d['input_hash']!=state['input_hash'] or d['consent']!=doc.CONSENT or (s.session/'started.json').exists():raise ValueError('not ready or consent mismatch')
+     store(event,req);store(s.session/'started.json',{'event':d['event_id'],'input_hash':d['input_hash'],'consent':d['consent']})
+     doc.prepare(s.workspace,d['input_hash'],d['consent'])
+    else:
+     if not state or state['phase']!='awaiting_approval' or d['role']!='real' or d['hash']!=state['hash'] or (s.session/'approved.json').exists():raise ValueError('approval invalid')
+     store(event,req);store(s.session/'approved.json',{'event':d['event_id'],'hash':d['hash'],'input_hash':state['input_hash']})
+     doc.execute(s.workspace,d['hash'])
+    return self.write(200,s.status())
+  except (TypeError,ValueError,KeyError,OSError,ri.n.Rejected,subprocess.TimeoutExpired):
+   return self.write(400,{'error':'请求被拒绝。仅限白名单公开短文本，未知或可疑数据不发送；无法确认的操作不会重试。'})
+if __name__=='__main__':
+ os.umask(0o077);p=argparse.ArgumentParser();p.add_argument('port',type=int,nargs='?',default=8768);p.add_argument('session',nargs='?',default='public-doc');a=p.parse_args()
+ if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',a.session):p.error('invalid label')
+ with Server(a.port,HERE/'runs'/a.session) as s:
+  print(f'http://127.0.0.1:{s.server_port}/',flush=True);s.serve_forever()

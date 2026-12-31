@@ -5,9 +5,10 @@ CLI=pathlib.Path('/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/cod
 def choose(mode):
     # Reopening the launcher resumes the same local default session, not a new model call.
     return 'default'
-def preflight(port,session):
+def preflight(port,session,workbench):
     if not 1024<=port<=65535 or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',session):raise ValueError('端口或会话标签不合法')
-    for name in ('server.py','index.html','app.js','style.css','core/agent.py','core/v0.6/real_intake.py'):
+    names=('server.py','index.html','app.js','style.css','core/agent.py','core/v0.6/real_intake.py') if workbench=='fixed' else ('public_input_server.py','public_input.html','public_input.js','public_input.css','server.py','core/agent.py','core/v0.6/public_doc.py','core/v0.6/real_intake.py')
+    for name in names:
         if not (HERE/name).is_file():raise ValueError('缺少运行文件：'+name)
     with socket.socket() as sock:
         sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
@@ -44,13 +45,13 @@ def main():
     os.umask(0o077)
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--mode',choices=['resume','new'],default='resume')
-    p.add_argument('--port',type=int,default=8767);p.add_argument('--session');p.add_argument('--no-open',action='store_true',help='QA: do not open any browser')
-    a=p.parse_args();session=a.session or choose(a.mode);child=None
+    p.add_argument('--workbench',choices=['fixed','docs'],default='fixed');p.add_argument('--port',type=int);p.add_argument('--session');p.add_argument('--no-open',action='store_true',help='QA: do not open any browser')
+    a=p.parse_args();a.port=a.port if a.port is not None else (8768 if a.workbench=='docs' else 8767);session=a.session or ('public-doc' if a.workbench=='docs' else choose(a.mode));child=None
     def stop_signal(*_):raise KeyboardInterrupt()
     for sig in (signal.SIGTERM,signal.SIGHUP,signal.SIGINT):signal.signal(sig,stop_signal)
     try:
-        preflight(a.port,session);url=f'http://127.0.0.1:{a.port}/'
-        child=subprocess.Popen([sys.executable,'-B','-S',str(HERE/'server.py'),str(a.port),session],cwd=HERE,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
+        preflight(a.port,session,a.workbench);url=f'http://127.0.0.1:{a.port}/'
+        child=subprocess.Popen([sys.executable,'-B','-S',str(HERE/('public_input_server.py' if a.workbench=='docs' else 'server.py')),str(a.port),session],cwd=HERE,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
         wait_ready(child,url);d=status(a.port)
         print('READY '+json.dumps({'url':url,'session':session,'phase':d.get('phase') if d else 'empty','model_auto_dispatched':False},ensure_ascii=False),flush=True)
         print('核舟已运行。不要在执行中退出。按 Control-C 或关闭此终端结束本地服务。',flush=True)
