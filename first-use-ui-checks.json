@@ -1,0 +1,28 @@
+{
+  "baseline": {
+    "no_horizontal_overflow_desktop": true,
+    "old_no_example_action": true,
+    "old_session_before_input": true,
+    "old_mobile_primary_create_below_fold": true
+  },
+  "candidate": {
+    "no_horizontal_overflow_desktop": true,
+    "example_action_first_screen_desktop": true,
+    "steps_desktop": true,
+    "example_action_first_screen_mobile": true,
+    "no_horizontal_overflow_mobile": true,
+    "nonempty_draft_example_disabled": true,
+    "example_only_fills_no_post": true,
+    "example_exact_valid_sample_100_204": true,
+    "second_click_cannot_overwrite": true,
+    "next_step_helper_visible_on_fill": true,
+    "example_real_preview": true,
+    "preview_helper_cleared_after_create": true,
+    "stage2_active_and_no_automatic_consent": true,
+    "no_model_approval_requests": true,
+    "new_session_restores_first_step": true,
+    "new_session_real_no_model": true
+  },
+  "existing_regression": 207,
+  "new_model_calls": 0
+}

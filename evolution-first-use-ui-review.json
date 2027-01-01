@@ -1,0 +1,9 @@
+{
+  "version": "0.9.8",
+  "problem": "First-time user feedback: workspace does not communicate what to do; isolated old mobile shows session controls before primary action",
+  "evidence": "former UI 4/4, new UI 16/16, actual local HTTP and isolated screenshot review",
+  "change": "Prominent example form fill, three stages, lower advanced evidence and session controls, visible next action prompt",
+  "security": "Example never posts or replaces drafts; existing service, models, approvals, ledger unchanged",
+  "next": "Validate actual external first-time users separately; keep raw screenshots private",
+  "new_native_calls": 0
+}

@@ -2,6 +2,18 @@
 const $=id=>document.getElementById(id),el=(tag,text,cls)=>{let x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x};
 let snapshot=null,busy=false,displaySession=null,confirmed=false,requestSerial=0;
 const STATUS_TIMEOUT_MS=10000;
+const EXAMPLE_SOURCE="https://docs.python.org/3.12/library/json.html";
+const EXAMPLE_TEXT="Python 标准库的 JSON 模块可以在 Python 对象和 JSON 文本之间转换数据。读取 JSON 文本后会得到相应的 Python 对象,也可以把常见的字典和列表转换成 JSON 文本。";
+function updateExperience(){
+ let phase=confirmed?snapshot?.state?.phase:null,step=phase==="PASS"?3:phase?2:1;
+ for(let i=1;i<=3;i++){let node=$("step"+i);if(i===step)node.setAttribute("aria-current","step");else node.removeAttribute("aria-current");}
+ $("stage-message").textContent=!confirmed?"当前状态未核实；请先刷新。":phase==="preview"?"预览已保存；到这里即可结束体验。若继续分析，请检查内容并明确同意。":phase==="awaiting_approval"?"模型建议已返回；核对完整报告与动作哈希，再独立决定是否批准本地写入。":phase==="PASS"?"任务已验真，请查看第三步的报告。":phase==="failed"?"任务未完成；请查看下方实际原因与回执。":"完成第一步后，预览会在这里显示。只想体验时，到预览为止即可。";
+ let hasDraft=$("source").value!==""||$("text").value!=="";
+ $("preview-helper").hidden=!(confirmed&&!busy&&snapshot?.state===null&&$("source").value===EXAMPLE_SOURCE&&$("text").value===EXAMPLE_TEXT);
+ $("example").disabled=!confirmed||busy||snapshot?.state!==null||hasDraft;
+ $("example-hint").textContent=hasDraft?"已有输入；示例不会覆盖你的内容。":"仅填写表单；不会发送模型或提交任务。";
+}
+
 // A timed-out POST may have reached the durable ledger. Never retry it.
 // Advance/approval run bounded core subprocesses, so give their response
 // more time than local preview/session operations.
@@ -59,7 +71,7 @@ function unconfirmed(message){
  $("send-check").checked=false;$("new-session-check").checked=false;updateSwitchGuard(true);$("workspace").textContent="状态未知";$("model").textContent="—";$("count").textContent="—";$("verified").textContent="未知";
  for(let id of ["tasks","approval","result","receipt"])$(id).replaceChildren(el("p","当前服务状态未核实，之前的结果不代表本次验真。","warn"));
  $("events").textContent="当前状态未知";$("download-status").textContent="未能确认当前验真状态，不可下载。";
- $("provider-status").textContent="本机CLI状态未知；不可发送模型。";$("notice").textContent=message;$("status-freshness").textContent="当前状态未知；旧回执不代表本次核实。";$("refresh").disabled=busy;
+ $("provider-status").textContent="本机CLI状态未知；不可发送模型。";$("notice").textContent=message;$("status-freshness").textContent="当前状态未知；旧回执不代表本次核实。";$("refresh").disabled=busy;updateExperience();
 }
 async function readStatus(){
  let controller=new AbortController(),timer=setTimeout(()=>controller.abort(),STATUS_TIMEOUT_MS);
@@ -89,7 +101,7 @@ if(phase==="awaiting_approval"){let b=el("div",undefined,"approval");b.append(el
 else $("approval").append(el("p","暂无待审批操作。","muted"));
 if(s?.model){let q=el("div",undefined,"result-summary");q.append(el("b","真实模型回执"),el("p",s.model.elapsed_ms+"ms · 工具事件 "+s.model.observed_tool_events));$("result").append(q)}
 if(phase==="PASS"){let q=el("div",undefined,"result-summary");q.append(el("strong","PASS"),el("p",s.proof.bytes+" bytes"),el("code",s.proof.sha256));$("result").append(q,el("pre",s.report))}
-else $("result").append(el("p","报告将在验真后显示。","muted"));updateSourceGuidance();updateTextBudget();updateSwitchGuard(true);}
+else $("result").append(el("p","报告将在验真后显示。","muted"));updateSourceGuidance();updateTextBudget();updateSwitchGuard(true);updateExperience();}
 async function downloadReport(){
  if(busy||!confirmed||snapshot?.state?.phase!=="PASS"||!snapshot.state.proof)return;
  busy=true;let prev=snapshot,id=++requestSerial,label=prev.session_id||"local";unconfirmed("正在重新验真报告…");$("download-status").textContent="正在重新验真并下载报告…";
@@ -113,8 +125,8 @@ async function refresh(){
 async function act(endpoint,extra={}){
  if(busy||!confirmed||!snapshot)return;busy=true;let prev=snapshot,id=++requestSerial;unconfirmed("正在执行，请勿重复操作…");
  let controller=new AbortController(),timer=setTimeout(()=>controller.abort(),actionResponseTimeout(endpoint));
- try{let event_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");let headers={"Content-Type":"application/json","X-Workspace-Token":prev.token};if(prev.managed)headers["X-Session-ID"]=prev.session_id;let r=await fetch("/api/"+endpoint,{method:"POST",headers,body:JSON.stringify({revision:prev.revision,event_id,...extra}),signal:controller.signal});let d=await r.json();if(!r.ok)throw Error(d.error||"操作未确认");d=validateSnapshot(d);if(id!==requestSerial)return;busy=false;showConfirmed(d);$("notice").textContent="操作完成："+(d.state?.phase||"空白会话");}
+ try{let event_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");let headers={"Content-Type":"application/json","X-Workspace-Token":prev.token};if(prev.managed)headers["X-Session-ID"]=prev.session_id;let r=await fetch("/api/"+endpoint,{method:"POST",headers,body:JSON.stringify({revision:prev.revision,event_id,...extra}),signal:controller.signal});let d=await r.json();if(!r.ok)throw Error(d.error||"操作未确认");d=validateSnapshot(d);if(id!==requestSerial)return;busy=false;showConfirmed(d);$("notice").textContent="操作完成："+(d.state?.phase||"空白会话");if(endpoint==="create")$("stage2").scrollIntoView({block:"start"});else if(endpoint==="approve"&&d.state?.phase==="PASS")$("stage3").scrollIntoView({block:"start"});}
  catch(e){if(id===requestSerial){busy=false;unconfirmed(controller.signal.aborted?"操作回执等待超时；服务可能仍在执行或已经提交。请点击刷新状态核实；不会自动重试操作。":"未能确认当前状态："+e.message+" 请点击刷新状态；不会自动重试操作。");}}
  finally{clearTimeout(timer)}
 }
-function draftChanged(){$("new-session-check").checked=false;$("new-session").disabled=true;updateSwitchGuard(true);}$("source").addEventListener("input",()=>{updateSourceGuidance();draftChanged()});$("text").addEventListener("input",()=>{updateTextBudget();draftChanged()});$("create").onclick=()=>{if(!confirmed||busy||snapshot?.state!==null)return;let src=updateSourceGuidance(),a=updateTextBudget();if(src){$("notice").textContent="未向服务发送："+src;return;}if(a.reason){$("notice").textContent="未向服务发送："+a.reason;return;}act("create",{source_url:$("source").value,text:$("text").value});};$("send-check").onchange=()=>{$("advance").disabled=busy||!confirmed||snapshot?.provider_file_available!==true||snapshot?.state?.phase!=="preview"||!$("send-check").checked};$("advance").onclick=()=>{if(confirmed&&snapshot?.provider_file_available===true&&$("send-check").checked)act("advance",{input_hash:snapshot.state.input_hash,consent:"public-text-only-one-subscription-call"})};$("refresh").onclick=refresh;$("download-report").onclick=downloadReport;$("session-list").onchange=()=>updateSwitchGuard(true);$("draft-switch-check").onchange=()=>updateSwitchGuard();$("open-session").onclick=()=>{if(snapshot?.managed&&!$("open-session").disabled)act("open-session",{target:$("session-list").value})};$("new-session-check").onchange=()=>{$("new-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||!$("new-session-check").checked};$("new-session").onclick=()=>{if(snapshot?.managed&&$("new-session-check").checked)act("new-session")};refresh();
+function draftChanged(){$("new-session-check").checked=false;$("new-session").disabled=true;updateSwitchGuard(true);updateExperience();}$("example").onclick=()=>{if(!confirmed||busy||snapshot?.state!==null||$("source").value||$("text").value)return;$("source").value=EXAMPLE_SOURCE;$("text").value=EXAMPLE_TEXT;updateSourceGuidance();updateTextBudget();draftChanged();$("notice").textContent="示例已填入，核对后点击创建本地预览。";$("stage1").scrollIntoView({block:"start"});};$("source").addEventListener("input",()=>{updateSourceGuidance();draftChanged()});$("text").addEventListener("input",()=>{updateTextBudget();draftChanged()});$("create").onclick=()=>{if(!confirmed||busy||snapshot?.state!==null)return;let src=updateSourceGuidance(),a=updateTextBudget();if(src){$("notice").textContent="未向服务发送："+src;return;}if(a.reason){$("notice").textContent="未向服务发送："+a.reason;return;}act("create",{source_url:$("source").value,text:$("text").value});};$("send-check").onchange=()=>{$("advance").disabled=busy||!confirmed||snapshot?.provider_file_available!==true||snapshot?.state?.phase!=="preview"||!$("send-check").checked};$("advance").onclick=()=>{if(confirmed&&snapshot?.provider_file_available===true&&$("send-check").checked)act("advance",{input_hash:snapshot.state.input_hash,consent:"public-text-only-one-subscription-call"})};$("refresh").onclick=refresh;$("download-report").onclick=downloadReport;$("session-list").onchange=()=>updateSwitchGuard(true);$("draft-switch-check").onchange=()=>updateSwitchGuard();$("open-session").onclick=()=>{if(snapshot?.managed&&!$("open-session").disabled)act("open-session",{target:$("session-list").value})};$("new-session-check").onchange=()=>{$("new-session").disabled=busy||!confirmed||snapshot?.registry_ok===false||!$("new-session-check").checked};$("new-session").onclick=()=>{if(snapshot?.managed&&$("new-session-check").checked)act("new-session")};refresh();
