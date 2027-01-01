@@ -5,6 +5,13 @@ LABEL=re.compile(r'(?:public-doc|doc-user-[a-f0-9]{32})')
 EVENT=re.compile(r'[a-f0-9]{32}')
 MAX_SESSIONS=64
 MAX_OPERATIONS=512
+MAX_REGISTRY_BYTES=65536
+class CapacityError(ValueError):
+ def __init__(self,code):self.code=code;super().__init__(code)
+CAPACITY_MESSAGES={
+ 'session_limit':'已达到受管会话上限（64）；不能新建会话。仍可在剩余管理容量内切换现有会话。',
+ 'operation_limit':'已达到受管会话管理操作上限（512）；不能新建或切换会话。当前任务仍可查看。',
+ 'byte_limit':'本机受管会话登记记录字节容量不足（65536）；该操作无法安全保存。当前任务保持不变。'}
 def valid_label(v):return type(v) is str and LABEL.fullmatch(v) is not None
 def strict(raw):
  def unique(items):
@@ -47,38 +54,79 @@ class Registry:
   fd=os.open(self.path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
   with os.fdopen(fd,'rb') as f:
    st=os.fstat(f.fileno())
-   if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_uid!=os.getuid() or stat.S_IMODE(st.st_mode)!=0o600 or st.st_size>65536:raise ValueError('invalid registry file')
-   raw=f.read(65537)
-   if len(raw)>65536:raise ValueError('large registry')
-  return self.valid(strict(raw.decode('utf8','strict')))
+   if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_uid!=os.getuid() or stat.S_IMODE(st.st_mode)!=0o600 or st.st_size>MAX_REGISTRY_BYTES:raise ValueError('invalid registry file')
+   raw=f.read(MAX_REGISTRY_BYTES+1)
+   if len(raw)>MAX_REGISTRY_BYTES:raise ValueError('large registry')
+  d=self.valid(strict(raw.decode('utf8','strict')));self._read_size=len(raw);return d
+ @staticmethod
+ def _encode(d):
+  # Same canonical UTF-8 bytes for preflight and final atomic write.
+  return (json.dumps(d,ensure_ascii=False,sort_keys=True,indent=2)+'\n').encode('utf8')
+ def _bounded_bytes(self,d):
+  raw=self._encode(d)
+  if len(raw)>MAX_REGISTRY_BYTES:raise CapacityError('byte_limit')
+  return raw
  def _write(self,d):
-  self.valid(d)
+  self.valid(d);raw=self._bounded_bytes(d)
   tmp=None
   try:
-   with tempfile.NamedTemporaryFile(mode='w',encoding='utf8',prefix='.doc-registry-',dir=self.root,delete=False) as f:
-    tmp=pathlib.Path(f.name);f.write(json.dumps(d,ensure_ascii=False,sort_keys=True,indent=2)+'\n');f.flush();os.fsync(f.fileno())
+   with tempfile.NamedTemporaryFile(mode='wb',prefix='.doc-registry-',dir=self.root,delete=False) as f:
+    tmp=pathlib.Path(f.name);f.write(raw);f.flush();os.fsync(f.fileno())
    if self.path.is_symlink():raise ValueError('registry symlink')
    os.replace(tmp,self.path)
   finally:
    if tmp is not None and tmp.exists():tmp.unlink()
+ @staticmethod
+ def _candidate(current,event,action,target):
+  labels=list(current['sessions'])
+  if action=='new':labels.append(target)
+  ops=dict(current['operations']);ops[event]={'action':action,'target':target}
+  return {'version':1,'current':target,'sessions':labels,'operations':ops}
+ def capacity(self):
+  current=self.data;labels=current['sessions'];ops=current['operations']
+  result={'sessions_used':len(labels),'sessions_max':MAX_SESSIONS,'operations_used':len(ops),'operations_max':MAX_OPERATIONS,
+          'bytes_used':self._read_size,'bytes_max':MAX_REGISTRY_BYTES,'new_available':False,'new_block_reason':None,'open_available':[]}
+  if len(ops)>=MAX_OPERATIONS:
+   result['new_block_reason']='operation_limit';return result
+  # All valid event IDs have exactly 32 ASCII hex bytes; choose a never-used
+  # placeholder solely to measure the identical serialized candidate size.
+  event=next(f'{i:032x}' for i in range(len(ops)+1) if f'{i:032x}' not in ops)
+  if len(labels)>=MAX_SESSIONS:result['new_block_reason']='session_limit'
+  else:
+   target=next('doc-user-'+f'{i:032x}' for i in range(len(labels)+1) if 'doc-user-'+f'{i:032x}' not in labels)
+   if len(self._encode(self._candidate(current,event,'new',target)))<=MAX_REGISTRY_BYTES:result['new_available']=True
+   else:result['new_block_reason']='byte_limit'
+  # Targets are strictly ASCII labels of one of two lengths, no JSON escapes;
+  # same length => same exact candidate byte count, including current pointer.
+  sizes={}
+  for target in labels:
+   if target==current['current']:continue
+   key=len(target)
+   if key not in sizes:sizes[key]=len(self._encode(self._candidate(current,event,'open',target)))
+   if sizes[key]<=MAX_REGISTRY_BYTES:result['open_available'].append(target)
+  return result
  def stage(self,event,action,target=None):
   current=self.read()
   if current!=self.data:raise ValueError('registry changed externally')
-  if type(event) is not str or not EVENT.fullmatch(event) or event in current['operations'] or len(current['operations'])>=MAX_OPERATIONS:raise ValueError('invalid or duplicate session operation')
-  labels=list(current['sessions'])
+  if type(event) is not str or not EVENT.fullmatch(event) or event in current['operations']:raise ValueError('invalid or duplicate session operation')
+  if len(current['operations'])>=MAX_OPERATIONS:raise CapacityError('operation_limit')
+  labels=current['sessions']
   if action=='new':
-   if len(labels)>=MAX_SESSIONS:raise ValueError('session limit reached')
+   if len(labels)>=MAX_SESSIONS:raise CapacityError('session_limit')
    target='doc-user-'+secrets.token_hex(16)
-   (self.root/target).mkdir(mode=0o700,exist_ok=False);labels.append(target)
+   if target in labels:raise ValueError('duplicate generated session')
   elif action=='open':
    if not valid_label(target) or target not in labels or target==current['current']:raise ValueError('not a selectable session')
   else:raise ValueError('unknown session action')
+  updated=self._candidate(current,event,action,target)
+  # Commit and preflight are within the original exclusive Registry lock and
+  # managed server guard. Reject before any new directory, lock or event write.
+  self._bounded_bytes(updated)
+  if action=='new':(self.root/target).mkdir(mode=0o700,exist_ok=False)
   private_dir(self.root/target)
   lock=lock_file(self.root/target/'server.lock')
   try:
    (self.root/target/'events').mkdir(mode=0o700,exist_ok=True);private_dir(self.root/target/'events')
-   ops=dict(current['operations']);ops[event]={'action':action,'target':target}
-   updated={'version':1,'current':target,'sessions':labels,'operations':ops}
    self._write(updated);self.data=updated
    return target,lock
   except BaseException:lock.close();raise

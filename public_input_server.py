@@ -69,10 +69,10 @@ class ManagedServer(Server):
   label=self.session.name
   try:
    if self.registry.read()!=self.registry.data:raise ValueError('registry changed')
-   s=self.state();ok=True
+   s=self.state();capacity=self.registry.capacity();ok=True
   except (ValueError,KeyError,TypeError,OSError,UnicodeError):
-   s={'phase':'failed','reason':'会话目录无法验真，停止新建、切换和模型调用。'};ok=False
-  return {'state':s,'revision':digest({'session':label,'state':s}),'task_id':self.workspace.name if s else None,'token':self.token,'provider_file_available':provider_file_available(),'managed':True,'registry_ok':ok,'session_id':label,'sessions':self.registry.data['sessions']}
+   s={'phase':'failed','reason':'会话目录无法验真，停止新建、切换和模型调用。'};capacity=None;ok=False
+  return {'state':s,'revision':digest({'session':label,'state':s}),'task_id':self.workspace.name if s else None,'token':self.token,'provider_file_available':provider_file_available(),'managed':True,'registry_ok':ok,'capacity':capacity,'session_id':label,'sessions':self.registry.data['sessions']}
  def switch(self,event,action,target=None):
   label,lock=self.registry.stage(event,action,target)
   old=self.lock;self.lock=lock;self.session=self.registry.root/label;self.workspace=self.session/'nucleus-real-run-public-input';self.token=secrets.token_hex(32)
@@ -129,7 +129,8 @@ class Handler(OldHandler):
     if managed and self.headers.get('X-Session-ID')!=s.session.name:return self.write(409,{'error':'会话编号不匹配，请刷新'})
     if action in ('/api/new-session','/api/open-session'):
      if d['revision']!=s.status()['revision']:return self.write(409,{'error':'会话状态已改变'})
-     s.switch(d['event_id'],'new' if action=='/api/new-session' else 'open',d.get('target'))
+     try:s.switch(d['event_id'],'new' if action=='/api/new-session' else 'open',d.get('target'))
+     except sr.CapacityError as e:return self.write(400,{'error':sr.CAPACITY_MESSAGES[e.code],'capacity_error':e.code})
      return self.write(200,s.status())
     event=s.session/'events'/(d['event_id']+'.json');req={'action':action,'payload':d}
     if event.exists():

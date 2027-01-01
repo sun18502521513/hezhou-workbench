@@ -1,0 +1,9 @@
+{
+  "version": "0.9.11",
+  "problem": "Legitimate session open #469 writes 65538 bytes above existing 65536 read limit, registry invalid and restart fails. UI also offers exhausted management operations and misattributes rejection to input whitelist.",
+  "evidence": "Actual old 28+10 checks; candidate 20+18+9, existing 294; synthetic transport for final report download only, no actual model call.",
+  "change": "Exact canonical UTF-8 candidate preflight inside existing serialization lock before directory/event/pointer effects, same bytes bounded again at write; verified capacity counts, per-target availability and typed rejection followed by one status GET (never retry a POST).",
+  "security": "No increase to 64/512/65536, no changes to original auth/approval/model gates, no automatic history compaction/deletion/migration. Existing oversized files still reject safely; recovery requires separate evidence/approval.",
+  "next": "Seek external first-use feedback and separately design safe recovery for already oversized history if user actually affected.",
+  "new_real_model_calls": 0
+}
