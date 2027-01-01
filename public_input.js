@@ -145,6 +145,14 @@ async function act(endpoint,extra={}){
  if(busy||!confirmed||!snapshot)return;busy=true;let prev=snapshot,id=++requestSerial;unconfirmed("正在执行，请勿重复操作…");
  let controller=new AbortController(),timer=setTimeout(()=>controller.abort(),actionResponseTimeout(endpoint));
  try{let event_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");let headers={"Content-Type":"application/json","X-Workspace-Token":prev.token};if(prev.managed)headers["X-Session-ID"]=prev.session_id;let r=await fetch("/api/"+endpoint,{method:"POST",headers,body:JSON.stringify({revision:prev.revision,event_id,...extra}),signal:controller.signal});let d=await r.json();if(!r.ok){
+   if(r.status===400&&endpoint==="create"&&d.create_error==="input_rejected_before_write"&&typeof d.error==="string"){
+    // A definite pre-write validation rejection is not a successful create.
+    // Verify the unchanged blank session before unlocking the existing draft.
+    // The GET is read-only; never retry the POST or transfer consent.
+    let verified=await readStatus();if(id!==requestSerial)return;
+    if(prev.state!==null||verified.state!==null||verified.token!==prev.token||verified.revision!==prev.revision||verified.managed!==prev.managed||verified.session_id!==prev.session_id||verified.registry_ok===false)throw Error("服务状态已变化");
+    busy=false;showConfirmed(verified);$("notice").textContent=d.error+" 已重新核实同一空白会话；可修改原草稿，没有重试操作。";return;
+   }
    if(r.status===400&&(endpoint==="new-session"||endpoint==="open-session")&&["session_limit","operation_limit","byte_limit"].includes(d.capacity_error)&&typeof d.error==="string"){
     // A typed capacity rejection is definite, not uncertain dispatch. Only
     // re-read status once; never retry the rejected write.

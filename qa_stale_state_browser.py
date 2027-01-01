@@ -123,10 +123,9 @@ with tempfile.TemporaryDirectory(prefix='hezhou-stale-ui-') as td:
    checks['draft_retained_after_same_session_recovery']=js('$("source").value==='+json.dumps(SOURCE)+' && $("text").value==='+json.dumps(TEXT))
    # A rejected create is not success, does not erase draft, and is not retried.
    js('$("text").value='+json.dumps(TEXT+" "+"A"*40))
-   click('#create');wait('$("notice").textContent.includes("未能确认当前状态")')
-   checks['rejected_create_fail_closed']=js('$("verified").textContent==="未知" && $("create").disabled && $("advance").disabled && !$("refresh").disabled')
+   click('#create');wait('$("notice").textContent.includes("已重新核实同一空白会话")')
+   checks['definite_prewrite_rejected_create_reverified_no_dispatch']=js('$("verified").textContent!=="未知" && !$("create").disabled && $("advance").disabled && !$("send-check").checked && !$("refresh").disabled')
    checks['rejected_create_no_write']=get(url+'/api/status')['state'] is None
-   click('#refresh');wait('$("notice").textContent==="状态已读取。" && !$("create").disabled')
    checks['rejected_create_draft_retained']=js('$("text").value==='+json.dumps(TEXT+" "+"A"*40))
    js('$("text").value='+json.dumps(TEXT))
    click('#create');wait('!$("send-check").disabled')

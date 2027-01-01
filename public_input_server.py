@@ -140,7 +140,11 @@ class Handler(OldHandler):
     if d['revision']!=before['revision']:return self.write(409,{'error':'状态已改变'})
     if action=='/api/create':
      if state is not None:raise ValueError('already created')
-     value=doc.validated(d['source_url'],d['text'])
+     # This typed rejection is emitted only before the durable create event,
+     # workspace, model and approval writes. Other failures stay uncertain.
+     try:value=doc.validated(d['source_url'],d['text'])
+     except ri.n.Rejected:
+      return self.write(400,{'error':'输入未通过服务端公开文本校验；未建立预览、未调用模型。请核对来源及公开摘要，不要输入私密资料。','create_error':'input_rejected_before_write'})
      store(event,req);s.workspace.mkdir(mode=0o700,exist_ok=False);store(s.workspace/'input.json',value)
     elif action=='/api/advance':
      if not state or state['phase']!='preview' or d['input_hash']!=state['input_hash'] or d['consent']!=doc.CONSENT or (s.session/'started.json').exists():raise ValueError('not ready or consent mismatch')
