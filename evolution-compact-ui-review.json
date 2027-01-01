@@ -1,0 +1,9 @@
+{
+  "version": "0.9.9",
+  "problem": "Visual review: V0.9.8 initial action clipped on desktop and below mobile fold; promotional hero and duplicate emphasis compete with actual task",
+  "evidence": "isolated Chrome old 4/4, candidate 16/16, action bounds and visual cold review",
+  "change": "Compact task-first hierarchy; one solid create primary, outlined example; keep full approval/consent controls",
+  "security": "HTML/CSS only, all original JS/server/state/model/approval rules unchanged",
+  "next": "Seek external first-use feedback; do not infer adoption from local QA",
+  "new_native_calls": 0
+}

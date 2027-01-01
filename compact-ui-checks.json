@@ -1,0 +1,82 @@
+{
+  "baseline": {
+    "no_horizontal_overflow_desktop": true,
+    "old_desktop_create_clipped": true,
+    "old_two_equal_teal_actions": true,
+    "old_mobile_primary_below_fold": true
+  },
+  "candidate": {
+    "no_horizontal_overflow_desktop": true,
+    "new_desktop_complete_primary_visible": true,
+    "only_one_teal_primary_desktop": true,
+    "sample_and_steps_visible": true,
+    "advanced_belowfold": true,
+    "new_mobile_complete_primary_visible": true,
+    "new_mobile_example_visible": true,
+    "no_mobile_horizontal_overflow": true,
+    "new_mobile360_nooverflow": true,
+    "new_mobile360_primary_visible": true,
+    "empty_create_local_guard": true,
+    "fill_sample_zero_http": true,
+    "next_step_after_fill": true,
+    "real_single_preview": true,
+    "same_consent_gates": true,
+    "no_model_approval": true
+  },
+  "baseline_metrics": {
+    "desktop": {
+      "width": 1440,
+      "height": 900,
+      "createTop": 865,
+      "createBottom": 909,
+      "exampleTop": 262,
+      "exampleBottom": 306,
+      "createBackground": "rgb(8, 127, 115)",
+      "exampleBackground": "rgb(8, 127, 115)"
+    },
+    "mobile390": {
+      "width": 390,
+      "height": 844,
+      "createTop": 1185,
+      "createBottom": 1229,
+      "exampleTop": 408,
+      "exampleBottom": 452,
+      "createBackground": "rgb(8, 127, 115)",
+      "exampleBackground": "rgb(8, 127, 115)"
+    }
+  },
+  "candidate_metrics": {
+    "desktop": {
+      "width": 1440,
+      "height": 900,
+      "createTop": 539,
+      "createBottom": 581,
+      "exampleTop": 290,
+      "exampleBottom": 325,
+      "createBackground": "rgb(8, 127, 115)",
+      "exampleBackground": "rgb(255, 255, 255)"
+    },
+    "mobile390": {
+      "width": 390,
+      "height": 844,
+      "createTop": 594,
+      "createBottom": 636,
+      "exampleTop": 256,
+      "exampleBottom": 286,
+      "createBackground": "rgb(8, 127, 115)",
+      "exampleBackground": "rgb(255, 255, 255)"
+    },
+    "mobile360": {
+      "width": 360,
+      "height": 800,
+      "createTop": 594,
+      "createBottom": 636,
+      "exampleTop": 256,
+      "exampleBottom": 286,
+      "createBackground": "rgb(8, 127, 115)",
+      "exampleBackground": "rgb(255, 255, 255)"
+    }
+  },
+  "existing_regression": 223,
+  "new_model_calls": 0
+}

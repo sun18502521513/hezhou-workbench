@@ -4,14 +4,10 @@
 <body>
 <header><div class="header-inner"><div class="brand"><span class="mark">核</span><div><b>核舟</b><small>HEZHOU WORKBENCH</small></div></div><span class="tag"><i></i>本机工作空间</span></div></header>
 <main>
-<section class="hero">
-<div class="hero-copy"><p class="eyebrow">从这里开始</p><h1>把一段公开资料<br>整理成可核查的报告</h1><p>核舟可以分析 Python 官方文档的短摘要，整理重点、提供核查建议，并在你确认后保存报告。先试一次本地预览，<b>无需调用模型。</b></p></div>
-<div class="hero-action"><span class="pill">第一次使用？</span><h2>试用公开文档示例</h2><p>自动填入一段 Python JSON 模块说明。先看看工作台如何处理。</p><button id="example" disabled>填入示例 <span aria-hidden="true">↗</span></button><small id="example-hint" aria-live="polite">仅填写表单；不会发送模型或提交任务。</small></div>
-</section>
-<nav class="steps" aria-label="任务进度"><a id="step1" href="#stage1" aria-current="step"><span>1</span><div><b>选择任务</b><small>填资料 · 本地预览</small></div></a><a id="step2" href="#stage2"><span>2</span><div><b>确认与执行</b><small>确认内容 · 明确同意</small></div></a><a id="step3" href="#stage3"><span>3</span><div><b>查看报告</b><small>核查 · 下载</small></div></a></nav>
+<div class="page-intro"><div><p class="eyebrow">新建本地任务</p><h1>公开文档分析</h1><p>分析 Python 3.12 官方文档的短摘要，获得整理与核查建议。先本地预览，再由你决定是否调用模型。</p></div><span class="local-note">本地预览 · 无需模型</span></div>
+<nav class="steps" aria-label="任务进度"><a id="step1" href="#stage1" aria-current="step"><span>1</span><div><b>选择任务</b><small>填写资料</small></div></a><a id="step2" href="#stage2"><span>2</span><div><b>确认与执行</b><small>核对并同意</small></div></a><a id="step3" href="#stage3"><span>3</span><div><b>查看报告</b><small>核查下载</small></div></a></nav>
 <section id="stage1" class="stage">
-<div class="stage-head"><span class="stepnum">01</span><div><p class="eyebrow">选择任务</p><h2>准备公开文档摘要</h2></div><span class="badge">当前支持 · 官方文档分析</span></div>
-<p class="muted">选择 Python 3.12 官方文档的 pathlib、json 或 hashlib 来源，再填写自写、获授权的公开摘要。</p>
+<div class="stage-head"><div><h2>准备资料</h2><p class="muted">选择 pathlib、json 或 hashlib 来源，填写自写、获授权的公开摘要。</p></div><div class="sample-action"><button id="example" class="secondary" disabled><span aria-hidden="true">＋</span> 填入示例</button><small id="example-hint" aria-live="polite">仅填写表单；不会发送模型或提交任务。</small></div></div>
 <p id="preview-helper" class="next-tip" aria-live="polite" hidden>示例已填好。核对下方内容，再点击「创建本地预览」，这一步不会调用模型。</p><div class="fields"><div><label for="source">文档来源</label><input id="source" type="url" aria-describedby="source-guidance" list="sources" placeholder="选择白名单网址"><datalist id="sources"><option value="https://docs.python.org/3.12/library/pathlib.html"></option><option value="https://docs.python.org/3.12/library/json.html"></option><option value="https://docs.python.org/3.12/library/hashlib.html"></option></datalist><p id="source-guidance" class="muted" aria-live="polite">请选择白名单中的完整网址。</p></div>
 <div><label for="text">要分析的摘要 <small>40–500 字符 · 最多 1000 UTF-8 字节</small></label><textarea id="text" rows="5" maxlength="1000" aria-describedby="text-budget text-guidance" placeholder="粘贴自写、获授权的公开文档短文本"></textarea><p id="text-budget" class="muted" aria-live="polite">字符 0 / 500 · UTF-8 0 / 1000 字节</p><p id="text-guidance" class="muted">输入后显示基础检查结果，服务端仍会核验内容。</p></div></div>
 <div class="stage-foot"><p class="warn">仅公开资料，禁止个人信息、公司内部内容、密钥、路径、命令与未知来源。检测不保证识别所有隐私。</p><button id="create">创建本地预览 →</button></div>
