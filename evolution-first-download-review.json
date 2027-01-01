@@ -1,0 +1,9 @@
+{
+  "version": "0.9.10",
+  "problem": "Actual new anonymous download collides with isolated older version port; error and README did not supply retry command",
+  "evidence": "17/17 baseline, 17/17 after fix including actual retry at suggested port, exact preview, independent old service, restart; 243 existing plus 17 extra launcher validations",
+  "change": "Actionable alternate port diagnostic and README, no auto retry or service takeover",
+  "security": "No changes to port binding semantics, managed registry, model or approval logic",
+  "next": "External first use and adoption still unknown",
+  "new_native_calls": 0
+}

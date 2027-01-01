@@ -13,7 +13,10 @@ def preflight(port,session,workbench):
     with socket.socket() as sock:
         sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
         try:sock.bind(('127.0.0.1',port))
-        except OSError:raise ValueError(f'端口 {port} 已被占用。请先退出已开的核舟，或使用不同端口；没有打开或关闭其他程序。')
+        except OSError:
+            alternate=port+1 if port<65535 else port-1
+            launcher='核舟公开文档.command' if workbench=='docs' else '核舟启动.command'
+            raise ValueError(f'端口 {port} 已被占用。若本目录的同一会话已打开，请返回原页面，或结束原启动终端后重开。若其他程序或另一版本占用端口，可在当前目录尝试：bash {launcher} --port {alternate} （示例端口仍可能被占用，请另选空闲端口）。没有打开或关闭其他程序。')
     if not CLI.is_file() or not os.access(CLI,os.X_OK):
         print('提示：未发现官方 Codex CLI，已完成任务可查看；新模型任务请先安装并登录 ChatGPT。',flush=True)
     else:print('官方 Codex CLI 文件检查通过。新任务执行仍需已登录，启动不调用模型。',flush=True)

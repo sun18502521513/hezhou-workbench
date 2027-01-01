@@ -1,0 +1,55 @@
+{
+  "baseline": {
+    "checks": {
+      "old_isolated_empty": true,
+      "real_conflict_fails_safely": true,
+      "old_service_survives_collision": true,
+      "diagnosis_and_readme_lack_port_command": true,
+      "new_root_independent_empty": true,
+      "initial_ui_no_user_account_required": true,
+      "blank_error_clear_and_editable": true,
+      "example_local_only": true,
+      "genuine_first_preview_no_model": true,
+      "next_task_new_empty_no_implicit_consent": true,
+      "first_preview_available_after_new_session": true,
+      "new_stop_leaves_old_service_up": true,
+      "restart_restores_exact_preview": true,
+      "restart_ui_no_automatic_model": true,
+      "zero_model_or_approval_records": true,
+      "old_source_no_new_preview": true,
+      "all_controlled_ports_closed": true
+    },
+    "old_boot_ms": 321,
+    "new_boot_ms": 332,
+    "automation_fill_preview_ms": 207,
+    "restart_ms": 312
+  },
+  "candidate": {
+    "checks": {
+      "old_isolated_empty": true,
+      "real_conflict_fails_safely": true,
+      "old_service_survives_collision": true,
+      "diagnosis_and_readme_give_port_command": true,
+      "new_root_independent_empty": true,
+      "initial_ui_no_user_account_required": true,
+      "blank_error_clear_and_editable": true,
+      "example_local_only": true,
+      "genuine_first_preview_no_model": true,
+      "next_task_new_empty_no_implicit_consent": true,
+      "first_preview_available_after_new_session": true,
+      "new_stop_leaves_old_service_up": true,
+      "restart_restores_exact_preview": true,
+      "restart_ui_no_automatic_model": true,
+      "zero_model_or_approval_records": true,
+      "old_source_no_new_preview": true,
+      "all_controlled_ports_closed": true
+    },
+    "old_boot_ms": 308,
+    "new_boot_ms": 317,
+    "automation_fill_preview_ms": 216,
+    "restart_ms": 414
+  },
+  "existing_regression": 243,
+  "additional_launcher_regression": 17,
+  "new_model_calls": 0
+}
