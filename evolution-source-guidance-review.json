@@ -1,0 +1,9 @@
+{
+  "version": "0.9.7",
+  "problem": "Valid summary with absent/unlisted source sent create request and locked form until refresh",
+  "evidence": "isolated Chrome plus actual local HTTP; 5 baseline, 15 candidate, 192 existing regression checks",
+  "change": "Exact whitelist preflight and live source guidance; server remains authoritative",
+  "risk": "Local guidance cannot guarantee acceptance; no new persistence or automatic fetching",
+  "next": "Verify new-user experience continuously; keep raw evidence private",
+  "new_native_calls": 0
+}

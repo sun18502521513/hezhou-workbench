@@ -122,13 +122,13 @@ with tempfile.TemporaryDirectory(prefix='hezhou-stale-ui-') as td:
    srv,th,url=start(runs,port,managed=True);click('#refresh');wait('$("notice").textContent==="状态已读取。" && !$("create").disabled')
    checks['draft_retained_after_same_session_recovery']=js('$("source").value==='+json.dumps(SOURCE)+' && $("text").value==='+json.dumps(TEXT))
    # A rejected create is not success, does not erase draft, and is not retried.
-   js('$("source").value="https://example.com/invalid"')
+   js('$("text").value='+json.dumps(TEXT+" "+"A"*40))
    click('#create');wait('$("notice").textContent.includes("未能确认当前状态")')
    checks['rejected_create_fail_closed']=js('$("verified").textContent==="未知" && $("create").disabled && $("advance").disabled && !$("refresh").disabled')
    checks['rejected_create_no_write']=get(url+'/api/status')['state'] is None
    click('#refresh');wait('$("notice").textContent==="状态已读取。" && !$("create").disabled')
-   checks['rejected_create_draft_retained']=js('$("text").value==='+json.dumps(TEXT))
-   js('$("source").value='+json.dumps(SOURCE))
+   checks['rejected_create_draft_retained']=js('$("text").value==='+json.dumps(TEXT+" "+"A"*40))
+   js('$("text").value='+json.dumps(TEXT))
    click('#create');wait('!$("send-check").disabled')
    checks['recovered_preview_has_no_model_permission']=js('!$("send-check").checked && $("advance").disabled')
    checks['new_session_never_dispatches_model'] = not list((runs/fresh['session_id']).rglob('started.json'))

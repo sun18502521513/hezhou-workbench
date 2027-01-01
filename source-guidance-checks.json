@@ -1,0 +1,28 @@
+{
+  "baseline": {
+    "old_blank_editable": true,
+    "old_blank_posts_and_locks": true,
+    "old_state_unchanged": true,
+    "old_requires_refresh": true,
+    "old_unknown_posts_and_locks": true
+  },
+  "candidate": {
+    "blank_local_no_post_editable": true,
+    "unknown_local_no_post_editable": true,
+    "lookalike_local_no_post_editable": true,
+    "fragment_local_no_post_editable": true,
+    "wrong_path_local_no_post_editable": true,
+    "allowlisted_0": true,
+    "consent_0": true,
+    "allowlisted_1": true,
+    "consent_1": true,
+    "allowlisted_2": true,
+    "consent_2": true,
+    "server_guard_blank": true,
+    "server_guard_unknown": true,
+    "server_guard_fragment": true,
+    "no_model_or_approval": true
+  },
+  "existing_regression": 192,
+  "new_model_calls": 0
+}
